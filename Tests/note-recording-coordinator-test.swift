@@ -16,6 +16,7 @@ struct NoteRecordingCoordinatorTests {
         try await testIntentCompletionMatchesCapture()
         try await testIntentStopAcknowledgesRevokedCommit()
         try await testIntentOpenRevalidatesPermission()
+        try await testIntentOpenRefreshesSavedSource()
         try await testPrivateCloudConsentRevocation()
         print(failures == 0 ? "Recording coordinator tests passed" : "\(failures) tests failed")
         exit(failures == 0 ? 0 : 1)
@@ -312,6 +313,26 @@ struct NoteRecordingCoordinatorTests {
         await fixture.coordinator.stop()
     }
 
+    private static func testIntentOpenRefreshesSavedSource() async throws {
+        let fixture = Fixture()
+        defer { fixture.removeFiles() }
+        var record = try fixture.seed()
+        try await fixture.coordinator.openRecording(record.id)
+        record.transcript = "Updated saved transcript"
+        try fixture.repository.save(record)
+        try await fixture.coordinator.openRecording(record.id)
+        check("opening an already selected recording resolves current saved content",
+            fixture.coordinator.selected?.transcript == record.transcript)
+        try FileManager.default.removeItem(at: fixture.repository.directory)
+        do {
+            try await fixture.coordinator.openRecording(record.id)
+            check("a deleted recording cannot open from cached detail", false)
+        } catch {
+            check("a deleted recording fails clearly", true)
+        }
+        await fixture.coordinator.stop()
+    }
+
     private static func settle(_ condition: @MainActor () -> Bool) async {
         for _ in 0..<300 {
             if condition() { return }
@@ -453,6 +474,7 @@ struct AIRequest {
 
 enum AppleAIRoutingPolicy {
     enum Workload { case recordingNotes }
+    static func unavailability(for selection: FixtureSelection, workload: Workload) -> String? { nil }
     static func chunkByteLimit(for selection: FixtureSelection) -> Int { selection.isPrivateCloud ? 24_000 : 3_000 }
     static func extractionOutputTokens(for selection: FixtureSelection) -> Int { 512 }
     static func synthesisOutputTokens(for selection: FixtureSelection) -> Int { 1_024 }
@@ -506,7 +528,7 @@ enum AIProviderFactory {
     enum Guardrails { case permissiveContentTransformations }
     static func make(
         selection: FixtureSelection, settings: FixtureAISettings, subscription: Int,
-        installedAI: Int, guardrails: Guardrails
+        installedAI: Int, guardrails: Guardrails, workload: AppleAIRoutingPolicy.Workload
     ) throws -> FixtureProvider { FixtureProvider() }
     static func resolveAppleSelection(
         selection: FixtureSelection, request: AIRequest, settings: FixtureAISettings,

@@ -54,6 +54,8 @@ struct SiriTests {
         try await queriesAndIndexing()
         try await cancellationAndCommittedWrites()
         try await lifecycleAndCommittedCancellation()
+        try await shutdownDuringRevocation()
+        try await shutdownWaitsForOperations()
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
     }
@@ -287,5 +289,55 @@ struct SiriTests {
         } catch SiriFailure.disabled {
             expect(true, "stopped mutation refused")
         }
+    }
+
+    static func shutdownDuringRevocation() async throws {
+        let suite = "mycast.siri-stop-test." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SiriSettingsStore(defaults: defaults)
+        let index = SiriTestIndex()
+        let note = SiriRecord(id: "late", kind: .note, title: "Private", text: "private content")
+        let siri = SiriCoordinator(settings: settings, bundleIdentifier: suite, records: { kind in
+            kind == .note ? [note] : []
+        }, perform: { _ in SiriActionResult(message: "done") }, featureEnabled: { _ in true }, index: index)
+        siri.start()
+        await siri.waitForIndex()
+        index.pauseAdd = true
+        settings.enabled = true
+        settings.shareNotes = true
+        while !index.addStarted { await Task.yield() }
+        settings.shareNotes = false
+        siri.stop()
+        index.resumeAdd?.resume()
+        await siri.waitForIndex()
+        expect(index.records.isEmpty, "shutdown finishes purging a late write after revocation")
+    }
+
+    static func shutdownWaitsForOperations() async throws {
+        let suite = "mycast.siri-drain-test." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SiriSettingsStore(defaults: defaults)
+        settings.enabled = true
+        settings.shareRecordings = true
+        var finish: CheckedContinuation<Void, Never>?
+        var drained = false
+        let siri = SiriCoordinator(settings: settings, bundleIdentifier: suite, records: { _ in [] }, perform: { _ in
+            await withCheckedContinuation { finish = $0 }
+            throw CancellationError()
+        }, featureEnabled: { _ in true }, index: SiriTestIndex())
+        siri.start()
+        let operation = Task { try await siri.perform(.startRecording) }
+        while finish == nil { await Task.yield() }
+        siri.stop()
+        let shutdown = Task { await siri.waitForOperations(); drained = true }
+        await Task.yield()
+        expect(!drained, "shutdown waits for owned capture cleanup")
+        finish?.resume()
+        await shutdown.value
+        _ = await operation.result
+        expect(drained, "shutdown completes after the owned operation exits")
+        await siri.waitForIndex()
     }
 }

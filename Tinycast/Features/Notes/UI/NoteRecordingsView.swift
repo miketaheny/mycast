@@ -265,6 +265,11 @@ private struct NoteRecordingDetailView: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: Theme.Size.bottomBarHeight)
+            if !record.transcript.isEmpty, let reason = recordings.generationUnavailableReason {
+                Text(reason)
+                    .font(Theme.Typography.rowTrailing)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
             if !record.transcript.isEmpty {
                 Button("Open as Note", action: recordings.openAsNote)
                     .font(Theme.Typography.bar)
@@ -284,7 +289,11 @@ private struct NoteRecordingDetailView: View {
         }
         if !record.transcript.isEmpty {
             Button("Generate AI Notes", action: recordings.generateNotes)
-                .disabled(recordings.isBusy || recordings.isRecording)
+                .disabled(recordings.isBusy || recordings.isRecording || recordings.generationUnavailableReason != nil)
+            if recordings.generationUnavailableReason != nil {
+                Button("Use On This Mac", action: recordings.retryOnDevice)
+                    .disabled(recordings.isBusy || recordings.isRecording)
+            }
         }
     }
 }

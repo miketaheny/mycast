@@ -1,6 +1,10 @@
 import AppIntents
 
 struct SiriClipCollectionEntity: AppEntity {
+    #if SIRI_AI_PREVIEW
+    @available(macOS 27.3, *)
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Clip Collection"
     static let defaultQuery = SiriClipCollectionQuery()
     let id: String

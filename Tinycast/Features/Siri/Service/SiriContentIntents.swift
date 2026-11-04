@@ -28,6 +28,7 @@ struct SiriCreateNoteIntent: AppIntent {
 #endif
 struct SiriSaveClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Save Text or Link as Clip in Mycast"
+    static let description = IntentDescription("Save supplied text or a URL as a clip without fetching its webpage.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Parameter(title: "Title", description: "An optional title for the saved clip.", default: "")
@@ -73,7 +74,8 @@ struct SiriStartRecordingIntent: AppIntent {
 #endif
 struct SiriStopRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Recording in Mycast"
-    static let description = IntentDescription("Stop the active recording and save its audio; transcription may still be processing.")
+    static let description = IntentDescription(
+        "Stop the active recording and save its audio; transcription may still be processing.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Dependency private var siri: SiriCoordinator
@@ -113,6 +115,7 @@ struct SiriSummarizeNoteIntent: AppIntent {
 #endif
 struct SiriSummarizeClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize Clip in Mycast"
+    static let description = IntentDescription("Summarize only the retained content of a saved clip.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Parameter(title: "Clip", description: "The saved clip to summarize using its retained content only.")

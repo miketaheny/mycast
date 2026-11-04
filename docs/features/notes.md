@@ -1,5 +1,20 @@
 # Notes
 
+System Siri entry points are documented in [Siri and App Intents](siri.md). Read-only discovery uses
+the current folder and live unsaved editor source without creating directories or selecting notes.
+Creating supplied/generated text returns the durable note document and destination separately from
+whether it became selected; revocation after saving cannot turn an existing file into a reported
+failed write. A recap creates a separate reviewable Markdown note through this same path.
+
+Recording start awaits microphone readiness, and stop awaits saved audio finalization before
+reporting completion. Transcription remains a separate processing state. Opening a recording
+revalidates permission after loading and before selection/presentation. AI generation freezes the
+resolved provider and preserves source/output provenance. PCC recording recaps, including Automatic,
+are currently unavailable after failed accuracy acceptance. The UI explains the gate and offers
+**Use On This Mac** as an explicit choice; existing local/other-provider behavior is preserved.
+Chunk/output budgets and context-overflow recovery are described in
+[the routing decision](../ai/decisions/2026-11-04-siri-pcc.md).
+
 Notes is an unlimited local collection of plain Markdown files in one persistent floating editor, which
 renders the Markdown in place. One window edits one active note at a time; a title-bar button opens the searchable switcher, and launcher
 commands and global shortcuts can show, search, or extend the collection.
@@ -215,7 +230,7 @@ Notes enablement or quitting cancels processing and finalizes capture.
 Successful generation stores the exact transcript and optional personal-note snapshot used with the
 summary. Re-transcription keeps the old summary, but a changed transcript marks it **Previous version**;
 **Open as Note** includes the summary only when its saved transcript matches the current transcript.
-This is input provenance, not model/provider audit history. Editing a Markdown export does not modify
+The selected generation route is stored alongside that input provenance. Editing a Markdown export does not modify
 the recording, and changing the open draft does not rewrite an already generated summary.
 
 ### Recording storage and recovery
@@ -264,7 +279,7 @@ These IDs describe the implemented scope, not a separate full-repository require
 | --- | --- | --- |
 | REC-01 | Explicit microphone capture or import retains local audio independent of Markdown notes | `note-audio-test`, `note-recording-test`; live microphone acceptance pending |
 | REC-02 | A saved recording can be retried through the existing selected local dictation model | Reader/model integration inspected; real recorded-note inference pending |
-| REC-03 | Explicit AI generation uses only supplied text and the selected provider; complete results retain their input snapshot | `note-generation-test`, `note-recording-test`; real-provider quality pending |
+| REC-03 | Explicit AI generation uses only supplied text and the selected provider; complete results retain their input snapshot | `note-generation-test`, `note-recording-test`; [PCC evaluation](../ai/evaluations/2026-11-04-pcc-recaps.md) failed acceptance, so PCC recaps remain unavailable |
 | REC-04 | Opening generated content creates a separate Markdown note and preserves newer drafts/cancellation | `notes-test` |
 | REC-05 | Interrupted work retains completed data; Trash and manual backup keep audio and metadata together | `note-recording-test`; abrupt termination and manual restore pending |
 

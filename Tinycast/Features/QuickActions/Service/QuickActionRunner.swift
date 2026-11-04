@@ -40,7 +40,8 @@ final class QuickActionRunner {
         _ action: QuickAction, selection: String, using provider: any AIProvider,
         instructionOverride: String?,
         onRoute: @MainActor (AppleAIResolvedRoute) -> Void = { _ in },
-        onDelta: @MainActor (String) -> Void = { _ in }
+        onDelta: @MainActor (String) -> Void = { _ in },
+        validateResult: @MainActor () throws -> Void = {}
     ) async throws -> String {
         let request = AIRequest(
             instructions: QuickActionPrompt.instructions(
@@ -52,12 +53,23 @@ final class QuickActionRunner {
             ],
             maxOutputTokens: maxOutputTokens(for: action, selection: selection, on: provider))
         var text = ""
+        var finished = false
         for try await event in provider.stream(request) {
             try Task.checkCancellation()
+            try validateResult()
+            if case .finished = event {
+                finished = true
+                break
+            }
             if case .usage(let usage) = event, let route = usage.resolvedModel { onRoute(route) }
             guard case .text(let delta) = event else { continue }
             text += delta
             onDelta(delta)
+        }
+        try Task.checkCancellation()
+        try validateResult()
+        guard finished else {
+            throw AIProviderError.responseFailed(String(localized: "The response ended unexpectedly."))
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

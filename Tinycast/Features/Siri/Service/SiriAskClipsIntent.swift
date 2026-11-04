@@ -6,6 +6,7 @@ import AppIntents
 #endif
 struct SiriAskClipsIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Saved Clips in Mycast"
+    static let description = IntentDescription("Answer a question using saved clip evidence and citations.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
     @Parameter(title: "Question", description: "A question to answer from saved clip evidence, with citations.")

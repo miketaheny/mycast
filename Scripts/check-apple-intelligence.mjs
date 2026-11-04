@@ -93,6 +93,10 @@ try {
   }
   if (mode === 'siri' || mode === 'all') {
     check(atLeast(sdk, [27, 3]), 'Siri AI preview SDK is macOS 27.3 or later');
+    let builtSDK;
+    try { builtSDK = property(info, 'DTSDKName').match(/^macosx(\d+(?:\.\d+)*)$/)?.[1]; } catch {}
+    check(Boolean(builtSDK && atLeast(builtSDK, [27, 3])),
+      'Application was built with the macOS 27.3 SDK or later');
     check(atLeast(system, [27, 3]), 'Siri AI preview runtime is macOS 27.3 or later');
   }
 } catch (error) {

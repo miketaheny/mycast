@@ -6,6 +6,7 @@ import AppIntents
 #endif
 struct SiriPrepareClipOrganizationIntent: AppIntent {
     static let title: LocalizedStringResource = "Review Clip Organization in Mycast"
+    static let description = IntentDescription("Prepare collection and tag changes for review without saving them.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Parameter(title: "Saved clip", description: "The exact clip to prepare for review without saving changes.")

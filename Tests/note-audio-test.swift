@@ -5,6 +5,7 @@ import Foundation
 struct NoteAudioTest {
     @MainActor
     static func main() async throws {
+        try await permissionCancellation()
         let root = FileManager.default.temporaryDirectory.appending(path: "note-audio-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -66,6 +67,32 @@ struct NoteAudioTest {
         let remaining = try FileManager.default.contentsOfDirectory(atPath: root.path)
         expect(!remaining.contains { $0.hasPrefix(".") }, "No abandoned import staging files")
         print("Note audio bounded reads, normalization, seeking, cancellation, and preservation passed")
+    }
+
+    @MainActor
+    private static func permissionCancellation() async throws {
+        var reply: (@Sendable (Bool) -> Void)?
+        let operation = Task {
+            try await NoteAudioCapture.requestPermission { reply = $0 }
+        }
+        for _ in 0..<100 where reply == nil { await Task.yield() }
+        expect(reply != nil, "Permission request entered its fixture callback")
+        operation.cancel()
+        do {
+            _ = try await operation.value
+            fatalError("Cancelled permission request returned a value")
+        } catch is CancellationError {}
+        reply?(true)
+        reply?(false)
+        let denied = try await NoteAudioCapture.requestPermission { $0(false) }
+        expect(!denied, "Microphone denial remains an ordinary permission result")
+        let early = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await NoteAudioCapture.requestPermission { _ in
+                fatalError("Already cancelled request reached the permission API")
+            }
+        }
+        do { _ = try await early.value; fatalError("Early cancellation returned") } catch is CancellationError {}
     }
 
     private static func fixture(at url: URL, seconds: Int) throws {

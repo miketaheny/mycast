@@ -53,7 +53,13 @@ final class SiriCoordinator {
         isStarted = false
         consentRevision &+= 1
         generation &+= 1
-        indexTask?.cancel()
+        let previous = indexTask
+        previous?.cancel()
+        indexTask = Task { [weak self] in
+            await previous?.value
+            guard let self, !isStarted else { return }
+            await finishIndexingForStop()
+        }
         for (_, task) in operations.values { task.cancel() }
         onRevoked?(Set(SiriCategory.allCases))
         settings.onChange = nil
@@ -111,6 +117,28 @@ final class SiriCoordinator {
     func refreshIndex() { invalidate() }
 
     func waitForIndex() async { await indexTask?.value }
+
+    func waitForOperations() async {
+        let pending = operations.values.map { $0.1 }
+        for task in pending { _ = await task.result }
+    }
+
+    private func finishIndexingForStop() async {
+        do {
+            if needsInitialPurge {
+                try await index.removeAll()
+                indexed = [:]
+                return
+            }
+            for kind in SiriRecordKind.allCases where kind.isContent {
+                guard !settings.allows(kind.category) || !featureEnabled(kind.category) else { continue }
+                try await index.purge(kind)
+                indexed = indexed.filter { $0.value.record.kind != kind }
+            }
+        } catch {
+            indexError = error.localizedDescription
+        }
+    }
 
     func invalidate() {
         guard isStarted else { return }

@@ -576,7 +576,9 @@ final class AppCore {
     func stopDictationForTermination() async {
         siri.stop()
         aiSettings.cancelPrivateCloudVerification()
+        await siri.waitForOperations()
         await noteRecordings.stop()
+        await siri.waitForIndex()
         if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
         dictationAudioDucker.restoreImmediately()
         await dictationAudioDucker.waitForTransition()
@@ -679,7 +681,9 @@ final class AppCore {
     }
 
     /// Permissive guardrails: the text transformed is the reader's own, which `.default` refuses.
-    func quickActionProvider(for action: QuickAction) throws -> any AIProvider {
+    func quickActionProvider(
+        for action: QuickAction, onResolvedRoute: AppleAIRoutePresentation? = nil
+    ) throws -> any AIProvider {
         quickActionSettings.repairModel(
             against: aiSettings.connections, fallback: aiSettings.defaultModel)
         guard let selection = quickActionSettings.model(for: action) ?? aiSettings.defaultModel
@@ -690,7 +694,8 @@ final class AppCore {
         return try AIProviderFactory.make(
             selection: selection, settings: aiSettings, subscription: chatGPTSubscription,
             installedAI: installedAI,
-            guardrails: .permissiveContentTransformations, workload: .textTransformation)
+            guardrails: .permissiveContentTransformations, workload: .textTransformation,
+            onResolvedRoute: onResolvedRoute)
     }
 
     // MARK: - Feature switches

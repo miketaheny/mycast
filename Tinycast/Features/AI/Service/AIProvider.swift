@@ -1,5 +1,7 @@
 import Foundation
 
+typealias AppleAIRoutePresentation = @MainActor @Sendable (AppleAIResolvedRoute) throws -> Void
+
 typealias AIProviderStream = AsyncThrowingStream<AIStreamEvent, Error>
 
 /// Never main-bound: a stream does its own IO and decoding, and hands the main actor only events.

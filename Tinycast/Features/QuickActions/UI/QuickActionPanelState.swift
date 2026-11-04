@@ -20,6 +20,7 @@ final class QuickActionPanelState {
     var requestedModel: AIModelSelection?
     var overrideModel: AIModelSelection?
     var resolvedModel: AppleAIResolvedRoute?
+    var privateCloudRevision: Int?
     var targetLanguage: Locale.Language
 
     @ObservationIgnored private var cachedDiff: [TextDiffEngine.Chunk]?
@@ -48,6 +49,8 @@ final class QuickActionPanelState {
 
     func restart() {
         output = ""
+        resolvedModel = nil
+        privateCloudRevision = nil
         phase = .running
         cachedDiff = nil
     }

@@ -24,8 +24,11 @@ for a stable signing identity. The upstream Tinycast URL schemes and backup form
 Use the **AppleDevelopment** configuration for Mycast's provisioned local Apple Intelligence build;
 the ordinary ad-hoc Debug command above cannot grant Private Cloud Compute access. Follow
 [Mycast Apple development signing](signing.md#mycast-apple-development-signing) for the exact build,
-profile checks, and current managed-entitlement limitation. Siri custom-tool preview development
+profile checks, and live verification requirements. Siri custom-tool preview development
 additionally needs Xcode 27.3 and macOS 27.3 for physical testing; the base app still supports macOS 26.
+The preview toolchain is installed at `/Applications/Xcode-27.3.app`. Select it per command with
+`DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer`; keep the normal Xcode installation
+and machine-wide selection intact.
 
 ## Requirements
 

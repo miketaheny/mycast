@@ -1,7 +1,9 @@
 # Scoped Siri assistance for saved clips
 
 Date: 2026-11-04  
-Status: Accepted for local implementation by the request to adapt and execute the Niffl Siri plan.  
+Status: Implemented locally following the request to adapt and execute the Niffl Siri plan;
+preview and visual acceptance limits are tracked in the adapted plan.
+
 Supersedes: The exclusion of AI organization from the original saved-clips change only; the local
 storage, capture, attachment and launcher decisions in [local saved clips](2026-11-04-local-saved-clips.md)
 remain in force.

@@ -158,6 +158,9 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
   time, so they may stop working. ([#929](https://github.com/abue-ammar/tinycast/issues/929), [#1610](https://github.com/abue-ammar/tinycast/issues/1610))
 - **Voice control, screen reading, or AI command suggestions.** Tinycast won't become a Siri-style
   assistant. ([#1550](https://github.com/abue-ammar/tinycast/issues/1550), [#1151](https://github.com/abue-ammar/tinycast/issues/1151), [#1145](https://github.com/abue-ammar/tinycast/issues/1145))
+  Mycast's opt-in [system Siri integration](features/siri.md) is permitted: it exposes specific feature
+  actions and authored content through App Intents, without an always-listening assistant or arbitrary
+  command execution.
 - **AI-powered "smart" search.** Search stays fast and on-device. ([#1574](https://github.com/abue-ammar/tinycast/issues/1574), [#1528](https://github.com/abue-ammar/tinycast/issues/1528), [#1114](https://github.com/abue-ammar/tinycast/issues/1114))
 - **Old Raycast AI chats on import.** Raycast doesn't share that data. ([#1286](https://github.com/abue-ammar/tinycast/issues/1286))
 - **Quick Action results inside the palette, or a preview that stays open.** **Instead:** copy the

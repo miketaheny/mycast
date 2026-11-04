@@ -92,6 +92,7 @@ enum QuicklinkError: LocalizedError, Equatable {
     case unresolvableLink
     case invalidCharacter
     case storageUnavailable
+    case disabled, staleReference, invalidArguments, ambientInput
 
     var errorDescription: String? {
         switch self {
@@ -104,6 +105,10 @@ enum QuicklinkError: LocalizedError, Equatable {
         case .storageUnavailable:
             return String(
                 localized: "The quicklinks database could not be opened, so changes can't be saved.")
+        case .disabled: return String(localized: "Enable Quicklinks in Mycast settings first.")
+        case .staleReference: return String(localized: "This item is no longer available. Search again in Mycast.")
+        case .invalidArguments: return String(localized: "Provide one value for each named quicklink argument.")
+        case .ambientInput: return String(localized: "This quicklink needs clipboard or selected text. Open it in Mycast.")
         }
     }
 }

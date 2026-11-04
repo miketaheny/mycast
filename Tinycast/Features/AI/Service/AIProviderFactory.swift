@@ -12,12 +12,18 @@ enum AIProviderFactory {
         keyStore: KeychainSecretStore = .aiAPIKeys,
         guardrails: SystemLanguageModel.Guardrails = .default,
         toolServers: AIToolServerSession? = nil,
-        workload: AppleAIWorkload = .chat
+        workload: AppleAIWorkload = .chat,
+        onResolvedRoute: AppleAIRoutePresentation? = nil
     ) throws -> any AIProvider {
+        if let message = AppleAIRoutingPolicy.unavailability(for: selection, workload: workload) {
+            throw AIProviderError.unavailable(message)
+        }
         switch selection {
         case .appleAutomatic:
             try settings.validatePrivateCloudConsent()
-            return AppleAutomaticProvider(settings: settings, guardrails: guardrails, workload: workload)
+            return AppleAutomaticProvider(
+                settings: settings, guardrails: guardrails, workload: workload,
+                onResolvedRoute: onResolvedRoute)
         case .privateCloudCompute:
             try settings.validatePrivateCloudAccess()
             guard settings.isRouteEnabled(.privateCloudCompute) else {
@@ -25,7 +31,8 @@ enum AIProviderFactory {
                     String(localized: "Private Cloud Compute is disabled in AI Settings."))
             }
             let revision = settings.privateCloudRevision
-            return PrivateCloudComputeProvider(settings: settings, consentRevision: revision)
+            return PrivateCloudComputeProvider(
+                settings: settings, consentRevision: revision, onResolvedRoute: onResolvedRoute)
         case .appleIntelligence:
             guard settings.isRouteEnabled(.appleIntelligence) else {
                 throw AIProviderError.unavailable(
@@ -34,7 +41,7 @@ enum AIProviderFactory {
             if let message = AppleIntelligenceProvider.status().message {
                 throw AIProviderError.unavailable(message)
             }
-            return AppleIntelligenceProvider(guardrails: guardrails)
+            return AppleIntelligenceProvider(guardrails: guardrails, onResolvedRoute: onResolvedRoute)
         case .codex(let model, let effort):
             guard settings.enabledInstalledProviders.contains(.codex) else {
                 throw AIProviderError.unavailable(String(localized: "Codex is disabled in AI Settings."))

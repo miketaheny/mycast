@@ -43,6 +43,10 @@ enum AppleModelError {
                     String(localized: "Apple Intelligence is currently unavailable."))
             }
             if error is GeneratedContent.ParsingError { return AIProviderError.malformedResponse }
+            if (error as NSError).domain == "FoundationModels.LanguageModelError" {
+                return AIProviderError.unavailable(
+                    String(localized: "Apple Intelligence is currently unavailable."))
+            }
         }
         return error
     }

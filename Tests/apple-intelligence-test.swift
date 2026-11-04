@@ -165,6 +165,18 @@ struct AppleIntelligenceTests {
                 !mapped.localizedDescription.contains("internal-detail-42"),
                 "Debug data never appears in errors")
         }
+        let reset = Date(timeIntervalSince1970: 1_800_000_000)
+        let quota = PrivateCloudComputeLanguageModel.Error.quotaLimitReached(
+            .init(resetDate: reset, debugDescription: "internal-detail-42"))
+        let message = AppleModelError.providerError(quota).localizedDescription
+        expect(message.contains(reset.formatted()), "A provided quota reset date reaches the error message")
+        let untyped = NSError(
+            domain: "FoundationModels.LanguageModelError", code: -1,
+            userInfo: [NSDebugDescriptionErrorKey: "internal-detail-42"])
+        let unavailable = AppleModelError.providerError(untyped) as? AIProviderError
+        expect(
+            unavailable == .unavailable(String(localized: "Apple Intelligence is currently unavailable.")),
+            "An untyped runtime asset failure remains a readable unavailable state")
     }
 
     static func onDeviceModelAnswers() async {

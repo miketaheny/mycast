@@ -149,15 +149,18 @@ final class WindowMover {
         let surface: Surface
         let key: WindowKey
 
-        var hasValidOwner: Bool {
+        @MainActor var hasValidOwner: Bool {
             switch (surface, key) {
             case (.external(let application, let window), .external(let expected)):
                 var applicationPID: pid_t = 0
                 var windowPID: pid_t = 0
-                return AXUIElementGetPid(application, &applicationPID) == .success
-                    && AXUIElementGetPid(window, &windowPID) == .success
-                    && applicationPID == expected.pid && windowPID == expected.pid
-                    && NSRunningApplication(processIdentifier: expected.pid)?.isTerminated == false
+                let applicationResult = AXUIElementGetPid(application, &applicationPID)
+                let windowResult = AXUIElementGetPid(window, &windowPID)
+                return WindowTargetPolicy.permits(
+                    expectedProcess: expected.pid,
+                    applicationProcess: applicationResult == .success ? applicationPID : nil,
+                    windowProcess: windowResult == .success ? windowPID : nil,
+                    isTerminated: NSRunningApplication(processIdentifier: expected.pid)?.isTerminated)
             case (.own(let window), .own(let expected)):
                 return ObjectIdentifier(window) == expected && window.isVisible
             default:

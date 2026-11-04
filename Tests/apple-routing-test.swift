@@ -23,6 +23,14 @@ struct AppleRoutingTests {
         expect(
             AppleAIRoutingPolicy.selection(workload: .recordingNotes, inputBytes: 80, localFits: true)
                 == .privateCloudCompute, "A recording job freezes PCC before excerpting")
+        for selection: AIModelSelection in [.appleAutomatic, .privateCloudCompute] {
+            expect(AppleAIRoutingPolicy.unavailability(for: selection, workload: .recordingNotes) != nil,
+                   "Recording quality acceptance gates Automatic and explicit PCC")
+            expect(AppleAIRoutingPolicy.unavailability(for: selection, workload: .chat) == nil,
+                   "The recording quality gate does not disable verified PCC chat")
+        }
+        expect(AppleAIRoutingPolicy.unavailability(for: .appleIntelligence, workload: .recordingNotes) == nil,
+               "Existing on-device recording generation stays available by explicit selection")
         let request = AIRequest(
             instructions: "123",
             messages: [

@@ -118,12 +118,15 @@ final class SiriContentService {
         return SiriActionResult(message: String(localized: "Opened in Mycast."), record: record)
     }
 
-    private func createNote(title: String, text: String, category: SiriCategory) async throws -> SiriRecord {
+    private func createNote(
+        title: String, text: String, category: SiriCategory,
+        permitsApply: @MainActor () -> Bool = { true }
+    ) async throws -> SiriRecord {
         guard core.settings.notesEnabled, core.siri.allows(category) else { throw SiriFailure.disabled }
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let creation = await core.notesCoordinator.createNote(
             title: title.isEmpty ? String(localized: "Untitled") : title, text: text,
-            permitsApply: { self.core.siri.allows(category) })
+            permitsApply: { self.core.siri.allows(category) && permitsApply() })
         else { throw SiriFailure.unavailable }
         let id = creation.document.id
         let savedTitle = URL(fileURLWithPath: id.rawValue).deletingPathExtension().lastPathComponent
@@ -141,6 +144,7 @@ final class SiriContentService {
         }
         guard kind.isContent, core.settings.aiEnabled, core.settings.notesEnabled else { throw SiriFailure.unavailable }
         let source = try await find(kind: kind, id: id)
+        let destination = core.notesStore.notesDirectory
         let selected = core.aiSettings.defaultModel
         let selection = selected ?? .appleIntelligence
         let revision = core.aiSettings.privateCloudRevision
@@ -153,7 +157,8 @@ final class SiriContentService {
         guard core.siri.allows(kind.category) else { throw SiriFailure.disabled }
         let provider = try AIProviderFactory.make(
             selection: resolved, settings: core.aiSettings, subscription: core.chatGPTSubscription,
-            installedAI: core.installedAI, guardrails: .permissiveContentTransformations)
+            installedAI: core.installedAI, guardrails: .permissiveContentTransformations,
+            workload: kind == .recording ? .recordingNotes : .textTransformation)
         core.showMessage(String(localized: "AI provider: \(resolved.appleRouteTitle)"))
         let summary = try await NoteGenerationService.generate(
             transcript: source.text, provider: provider,
@@ -165,9 +170,17 @@ final class SiriContentService {
             !resolved.isPrivateCloud || core.aiSettings.privateCloudRevision == revision
         else { throw CancellationError() }
         guard try await find(kind: kind, id: id) == source else { throw SiriFailure.staleReference }
+        guard core.notesStore.notesDirectory == destination else { throw SiriFailure.staleReference }
+        let draftID = core.notesStore.activeID
+        let draftSource = core.notesStore.source
         let title = String(localized: "Summary of \(source.title)")
         let provenance = String(localized: "Generated with \(resolved.model).")
-        let draft = try await createNote(title: title, text: summary + "\n\n---\n" + provenance, category: kind.category)
+        let draft = try await createNote(title: title, text: summary + "\n\n---\n" + provenance, category: kind.category) {
+            core.settings.aiEnabled && core.aiSettings.defaultModel == selected
+                && (!resolved.isPrivateCloud || core.aiSettings.privateCloudRevision == revision)
+                && core.notesStore.notesDirectory == destination && core.notesStore.activeID == draftID
+                && core.notesStore.source == draftSource
+        }
         return SiriActionResult(
             message: String(localized: "Summary draft created for review."),
             record: core.siri.allows(.notes) ? draft : nil, text: summary, didCommit: true)

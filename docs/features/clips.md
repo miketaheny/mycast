@@ -83,8 +83,8 @@ palette search is case- and diacritic-insensitive.
 Spotlight indexes metadata for permitted clips by default. **Index saved clip text and notes in
 Spotlight** separately enables a body projection capped at 16,000 characters per clip. Siri's bounded
 passage retrieval can still find saved text beyond that Spotlight excerpt. These local permissions
-are excluded from settings imports and backups. Turning off access removes the affected searchable projection; opening a stale
-result still requires a fresh permitted clip. Attachments and Clipboard History are not indexed by
+are excluded from settings imports and backups. Turning off access removes the affected searchable
+projection; opening a stale result still requires a fresh permitted clip. Attachments and Clipboard History are not indexed by
 this feature. Selecting collections here authorizes Siri to read their saved text when explicitly
 requested; the body-indexing switch controls Spotlight's stored body projection.
 
@@ -112,7 +112,9 @@ There is no bulk Apply, delete, merge, export or extraction action.
 The source-level integration and its validation status are tracked in the
 [Clips Siri adaptation](../ai/plans/2026-11-04-clips-siri.md). The 27.3 custom-tool preview requires a
 compatible SDK, OS and development signing; an ordinary Debug build does not establish physical Siri
-discovery or routing acceptance.
+discovery or routing acceptance. The current implementation passed its focused service/model checks
+and stable Debug build; manual visual acceptance of the new scope settings and review flow is still
+pending after the isolated QA window could not be controlled reliably.
 
 ## Storage, limits and recovery
 

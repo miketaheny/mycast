@@ -219,7 +219,10 @@ final class AIChatCoordinator {
             let description = ChatTitle.description(of: session),
             naming[session.id] == nil
         else { return }
-        let selection = model(for: chat)
+        let requestedSelection = model(for: chat)
+        let selection: AIModelSelection? = requestedSelection == .appleAutomatic
+            ? .appleIntelligence : requestedSelection
+        let validateResult = resultValidation(for: chat)
         let servers = titleServers(for: chat, on: selection)
         naming[session.id] = Task {
             let title = await self.title(
@@ -227,6 +230,7 @@ final class AIChatCoordinator {
             // Whoever cancelled already cleared the entry, which may now be a newer request's.
             guard !Task.isCancelled else { return }
             naming[session.id] = nil
+            do { try validateResult() } catch { return }
             if let title { core.chatHistory.setGeneratedTitle(title, id: session.id) }
         }
     }
@@ -282,7 +286,7 @@ final class AIChatCoordinator {
                 address.rest, using: try provider(for: chat, scopedTo: address.slug),
                 model: model(for: chat), webSearch: webSearch(for: chat),
                 instructions: instructions(for: chat), contextBudget: contextBudget(for: chat),
-                toolScope: address.slug)
+                toolScope: address.slug, validateResult: resultValidation(for: chat))
             // Named while the answer streams, so the sidebar has a title before the reply ends.
             if sent { nameIfNeeded(chat) }
             return sent
@@ -300,7 +304,8 @@ final class AIChatCoordinator {
             chat.regenerate(
                 using: try provider(for: chat, scopedTo: scope),
                 model: model(for: chat), webSearch: webSearch(for: chat),
-                instructions: instructions(for: chat), contextBudget: contextBudget(for: chat))
+                instructions: instructions(for: chat), contextBudget: contextBudget(for: chat),
+                validateResult: resultValidation(for: chat))
         } catch {
             chat.report(error.localizedDescription)
         }
@@ -308,6 +313,15 @@ final class AIChatCoordinator {
 
     private func webSearch(for chat: AIChatState) -> Bool {
         core.aiSettings.webSearchEnabled && capabilities(for: chat).webSearch
+    }
+
+    private func resultValidation(for chat: AIChatState) -> @MainActor @Sendable () throws -> Void {
+        guard model(for: chat) == .appleAutomatic || model(for: chat) == .privateCloudCompute else {
+            return {}
+        }
+        let settings = core.aiSettings
+        let revision = settings.privateCloudRevision
+        return { try settings.validatePrivateCloudConsent(revision: revision) }
     }
 
     private func instructions(for chat: AIChatState) -> String? {
@@ -611,7 +625,7 @@ final class AIChatCoordinator {
         return try AIProviderFactory.make(
             selection: selection, settings: core.aiSettings,
             subscription: core.chatGPTSubscription, installedAI: core.installedAI,
-            toolServers: toolServers)
+            toolServers: toolServers, onResolvedRoute: chat.routePresentationForNextReply())
     }
 
     /// Tinycast runs a local server itself only while some live chat's route cannot.

@@ -12,6 +12,73 @@ from the launcher asks what you typed, and the answer appears in place. **AI Cha
 saved conversations in a sidebar on the left, the open one on the right, and a composer at the
 bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
 
+## Apple Automatic and Private Cloud Compute
+
+The existing `appleIntelligence` selection remains strictly on-device. `appleAutomatic` and
+`privateCloudCompute` are separate persisted selections, so upgrading never turns an existing local
+selection into a cloud request. Settings → AI → Private Cloud Compute holds a machine-local opt-in
+and **Verify PCC Access**. Verification sends one fixed synthetic sentence and must succeed again
+after each launch. A development signature with the managed PCC entitlement is required; ordinary
+ad-hoc builds keep PCC unavailable. See [signing](../signing.md#mycast-apple-development-signing).
+
+Automatic first prepares the complete request, including instructions, the newest text attachment
+and eligible conversation history. It chooses on-device only for ordinary chat or text transformation
+at or below 6,000 UTF-8 bytes when Foundation Models token counting also leaves room for a 1,024-token
+answer plus a 256-token reserve. Larger requests choose PCC. Recording-note synthesis is designed for
+PCC, but its separate accuracy gate currently rejects Automatic and explicit PCC recap requests.
+Token counting requires macOS 26.4; PCC requires macOS 27. Byte limits never establish token fit. The
+on-device chat route continues to omit the standing system prompt after routing, as described below.
+
+The route freezes for a generation. Automatic trims old chat turns only after choosing PCC, leaving
+the newest question intact and applying the 100,000-byte complete-request ceiling. Oversized newest
+questions fail visibly. Explicit On This Mac and PCC selections override Automatic; no keyword or
+second model estimates difficulty. Apple routes accept text only and never attach images, PDFs,
+web search or MCP tools. System Translation remains the existing translation route.
+
+Apple providers await an app-owned main-actor route callback before beginning model transmission.
+Chat binds the callback to its reply generation, and Quick Actions binds it to its current operation, so stale or
+cancelled callbacks cannot publish into a later job. Chat preserves the resolved location in
+`message_routes` beside the completed reply. Quick Actions displays the resolved route and recording
+notes save the selected route with their summary. A PCC failure preserves the question/source and
+offers **Retry PCC** or **Use On This Mac**. The latter is an explicit new generation, never an
+automatic fallback to another cloud provider. Quota errors include Apple's reset date when provided;
+network and service failures remain distinct readable states.
+
+Automatic chat-title generation stays on-device; an unavailable local model leaves the existing
+deterministic title in place. It does not create an ancillary cloud request. Cloud title results also
+revalidate the original operation's consent before being saved.
+
+`AISettingsStore` owns cancellation for active PCC and Automatic operations. Revoking consent cancels
+pending model work even while the provider has not yielded another event, invalidates the operation's
+revision, and rejects late results. Chat and Quick Actions also check that frozen revision when
+consuming buffered events and applying completed output. A partial Quick Action stream without its
+completion event cannot replace selected text. Caller cancellation reaches the same owned task. Verification
+state is session-only; the opt-in is excluded from settings backups and `settings.json` imports.
+
+Recorded notes prepare the complete transcript and optional personal-note source before routing.
+`AppleAIRoutingPolicy.unavailability` blocks PCC recording recaps in both provider resolution and
+construction, including Siri. Notes shows the accuracy-validation reason and an explicit **Use On
+This Mac** alternative; consent and successful service verification cannot override this gate. The
+existing local/other-provider workflows retain their original prompts and 3,000-byte chunks,
+512-token extraction and 1,024-token synthesis budgets. Context-overflow responses reduce chunk size
+and restart complete-source processing within the existing request cap. The 24,000-byte PCC chunks
+and 1,024/2,048-token output budgets remain implemented for evaluation, with app entry points gated.
+See [recorded notes](notes.md#recorded-notes) for source validation and review behavior.
+
+Deterministic harnesses cover model persistence, routing boundaries, cancellation/revocation, quota
+error mapping, complete-request preparation and reply provenance. These do not prove PCC account
+eligibility, real service access or output quality. On 2026-11-04 the Mycast development profile and
+signature passed PCC preflight. The initial signed smoke failed while Apple Intelligence assets were
+not ready; after readiness changed, a shipped-provider fixture built with SDK 27.3 completed its
+fixed-sentence request in 1.17 seconds. PCC text/chat therefore has live service evidence, while the
+running app still requires explicit opt-in and its own session verification.
+
+The [recap evaluation](../ai/evaluations/2026-11-04-pcc-recaps.md) found a lost final decision/commitment
+in the baseline PCC long-source answer. A revised prompt retained those facts across three samples
+but still produced a contradictory claim; local reduction also regressed. The revised prompt is not
+shipped. This separates successful PCC access from recording quality and keeps the new recap
+capability unavailable until its acceptance checks pass.
+
 ## Invariants
 
 - **AI is off out of the box, and off means fully off.** `AppSettings.aiEnabled` is the flag:
@@ -30,7 +97,8 @@ bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
   same switch an installed tool has (`aiDisabledRoutes`, by `AIModelSource.storageKey`). Off leaves
   the route configured — a connection keeps its key — but `AIModelOption.availableGroups` drops it
   from every picker, `AIProviderFactory` refuses it with a message, and a default that pointed at it
-  moves to a route still on. `AISettingsStore.isRouteEnabled` is the one place that answers.
+  moves to a route still on. Apple Automatic and PCC preserve their unavailable selection rather
+  than silently redirecting a request. `AISettingsStore.isRouteEnabled` is the one place that answers.
 - **A picker lists what the reader ticked, and an untouched route lists everything.**
   `aiShownModels` holds, per route, the models its pickers show. No entry means all of them,
   including one the route starts offering later; ticking every box again drops the entry rather than

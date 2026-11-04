@@ -1,13 +1,14 @@
 # Mycast Clips Siri adaptation
 
-Date: 2026-11-04. Status: implementation authorized and in progress in the local working tree;
-acceptance evidence is recorded below. No commit, publication or release is authorized.
+Date: 2026-11-04. Status: compatible local implementation completed; 27.3 SDK compilation, physical
+Siri acceptance and the new settings/review visual check remain pending. Evidence is recorded below.
+This task did not commit, publish or release changes.
 
 This adapts Niffl's `Docs/SIRI_AI_27_3_PLAN.md`, read on 2026-11-04, to Mycast's local Saved Clips
 feature. Work began on `main` at `cc96c2dccaaaa78aafd642e33c840f1710af0032` plus existing local Clips,
-Siri, Notes, Apple Intelligence and launcher work. During implementation, another task checkpointed
-the shared checkout at `d0131a705766cb1308bb5c7a168fde9fab89c9b9`; remaining adaptation edits are local.
-This task did not create that commit. Preserve unrelated changes.
+Siri, Notes, Apple Intelligence and launcher work. The shared checkout continued changing, including
+checkpoints created by other tasks. This task did not create those commits. The validation below
+identifies the stable snapshot actually tested. Preserve unrelated changes.
 The behavioral reference is [Saved Clips](../../features/clips.md); design choices are recorded in
 [scoped Clips assistance](../decisions/2026-11-04-scoped-clips-assistance.md).
 
@@ -49,6 +50,13 @@ Evidence packing has explicit clip, passage and byte limits. Reserve question, i
 output space; omit lower-ranked passages at passage boundaries. Report omissions rather than
 claiming a bounded result describes every saved clip. Ask requests cannot expand their collection
 scope, fetch a source, export data or run tools because saved text asks them to.
+
+The initial service configuration admits at most eight clips and eight passages of up to 900 UTF-8
+bytes each. It starts from an 8,000-byte packing budget, reserving 1,500 bytes for instructions,
+2,048 bytes for output and the question's actual bytes before encoding evidence. These are packing
+limits, not an assertion that bytes equal model tokens. Generation separately caps its response at
+1,024 tokens and checks prompt, instructions, schema and output headroom against the local model's
+context size where the installed API supports token counting; context failures remain visible.
 
 Generated responses are untrusted. Validate each returned citation against the permitted evidence
 packet and the current clip revision before returning it. Unknown identifiers, malformed responses,
@@ -163,8 +171,9 @@ promise is established by this plan.
 At adaptation start on 2026-11-04, shared Siri entities, Find/Open/Save actions, a category-level
 sharing switch, Spotlight reconciliation and guarded onscreen context were already present as
 uncommitted work. The adaptation adds selected-collection permissions, separate body-indexing
-consent, bounded passage retrieval and the read/Ask/review service contracts. Integration validation
-is still in progress.
+consent, bounded passage retrieval and the read/Ask/review service contracts. Find, Preview, Save,
+Read, Ask, Summarize and Review Organization are present in the compiled App Intents metadata.
+Clip-specific find, save and organization guidance is included in the existing app-only skills bundle.
 
 The shipped evidence models passed 43 standalone assertions on the synthetic corpus, including
 deep matches, a deciding phrase crossing a passage boundary, Unicode UTF-8 locator round trips,
@@ -172,13 +181,37 @@ permission filtering, byte budgets, invalid citations and changed revisions. Emp
 return bounded content; nonempty questions containing only stopwords return no evidence. These
 deterministic checks do not measure a model's answer quality or prove Siri routing.
 
-The first integration checks passed 69 persistence assertions, 36 clip-intelligence service
-assertions and 37 shared-Siri assertions. An ordinary Debug build completed; the final warning-free
-build, localization extraction, lint and combined repository suite are still being checked.
+Focused integration checks passed 69 persistence assertions, 36 clip-intelligence service assertions
+and 43 shared-Siri assertions. A stable full-source snapshot based on `7054bbcc` plus the final Clips
+changes completed the ordinary Debug build with no Swift warnings. Its only App Intents warning was
+the existing metadata-extraction skip for the Dictation helper, which does not link App Intents.
 
-The host reported macOS 27.0.1 build 26A434 and Xcode 27.1 build 27A9275, with a macOS 27.0 SDK.
-Xcode/macOS 27.3 preview compilation and physical Siri evaluation remain outstanding. The existing
-Clips capture QA and its 69 assertions predate this adaptation and do not prove these new contracts.
+The combined suite initially passed 114 of 121 harnesses. All seven failures passed their isolated
+rechecks; those included input changes during compilation and timing-sensitive failures while other
+tasks changed the shared checkout. This is not a single clean combined-tree run.
+
+Compiler extraction covers all 55 Clips Siri localization keys, each translated into all eight
+languages. The actual localization checker passes against those keys, including their format
+specifiers. The shared catalog's complete check at this validation point reported 1,065 unrelated
+localization problems introduced or exposed by concurrent feature extraction; this adaptation does
+not claim a clean global localization check or overwrite those unrelated entries.
+
+Clips-owned Swift files passed scoped lint and the model import purity check, settings search
+validation passed and `git diff --check` was clean. A final broader Siri lint scan found four warnings
+in concurrently edited shared intent code; the complete shared Siri tree is not claimed lint-clean.
+
+Native QA launched a separate synthetic-library app and observed its ordinary palette, but computer
+automation could not reliably access its window or deliver edits (`noWindowsAvailable`). This did
+not establish a product defect or a successful new-settings/review visual check. The isolated process
+was stopped, its preferences were deleted, and its app/library/cache were retired under a temporary
+non-application path; the actual Mycast library and app domains were not used as fixtures. Manual
+verification of the new scope controls and organization review remains outstanding.
+
+The first environment check reported macOS 27.0.1 build 26A434. After the task resumed, a fresh check
+reported macOS 27.3 build 26C5035r; Xcode remains 27.1 build 27A9275 with a macOS 27.0 SDK. The OS
+upgrade does not supply the missing compiler/SDK. Xcode 27.3 preview compilation and development-signed
+physical Siri evaluation remain outstanding. The earlier Clips capture QA and its 69 assertions
+predate this adaptation and do not prove these new contracts.
 
 Apple integration references: [preview requirements](https://developer.apple.com/documentation/appintents/siri-ai-developer-preview),
 [custom actions and content](https://developer.apple.com/documentation/appintents/bringing-custom-actions-and-content-to-siri),

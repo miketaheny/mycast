@@ -16,7 +16,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode signing
 ```
 
-The main app target selects `Mycast Dev Development` through `MYCAST_DEVELOPMENT_PROFILE` and uses
+The main app target selects `Mycast Dev PCC Development` through `MYCAST_DEVELOPMENT_PROFILE` and uses
 the existing Apple Development certificate for team `8HN43DU2A9`. The profile setting belongs only to
 the main app target, never to embedded helpers. Keep private keys, downloaded profiles, and signing
 metadata outside the repository.
@@ -28,16 +28,14 @@ signature and its matching provisioning profile. An ad-hoc signature, SDK symbol
 profile issued for another application does not grant access. Confirm the account still meets
 [Apple's eligibility requirements](https://developer.apple.com/private-cloud-compute/).
 
-As verified on November 4, 2026, Mycast Dev is registered and has a Mac development profile, but that
-profile **does not grant PCC**. Apple's public App Store Connect API rejects enabling
-`PRIVATE_CLOUD_COMPUTE`, although it returns that capability for existing approved apps. The Apple
-Developer portal sign-in returned HTTP 503 during setup. Enable the managed capability for
-`com.mycast.app.dev` in the portal when available, then regenerate and install its development profile.
-Do not set the PCC entitlement on a build using the current ordinary development profile.
+On November 4, 2026, PCC was enabled for `com.mycast.app.dev` through the Apple Developer portal.
+The matching **Mycast Dev PCC Development** profile was regenerated and installed; its decoded
+entitlements contain PCC and the exact Mycast app identifier. The earlier ordinary development
+profile is invalid after this capability change. Profiles from other apps are never reused.
 
-After a matching profile grants PCC, build AppleDevelopment with
-`MYCAST_APP_ENTITLEMENTS=Tinycast/Tinycast-PCC.entitlements` and, if its name changes,
-`MYCAST_DEVELOPMENT_PROFILE="<the regenerated profile name>"`. Verify the resulting artifact:
+AppleDevelopment now selects `Tinycast/Tinycast-PCC.entitlements` and the matching PCC profile.
+If a later profile has a different name, pass `MYCAST_DEVELOPMENT_PROFILE="<the regenerated profile name>"`.
+Debug and Release keep their existing entitlements. Verify the resulting artifact:
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
@@ -48,19 +46,32 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 This checks the bundle, certificate, profile, device, SDK, runtime, and entitlement. It does not make a
 model request. Complete the app's synthetic PCC verification before enabling user-content processing.
 
+The November 4 signed fixture passed those prerequisites. An initial request failed while Apple's
+local safety-model asset was missing. After system model availability changed to ready, the SDK 27.3
+fixture's fixed-sentence request succeeded in 1.175 seconds. It used the shipped provider, Mycast's
+own signature/profile, and synthetic text only. This did not grant consent or persist verification in
+the user's app. The app still requires explicit consent and a successful check in its current session.
+
 ### Siri AI developer preview prerequisite
 
 The custom-tool preview requires the macOS 27.3 SDK, a physical Mac running macOS 27.3 or later, and
 a development-signed build. Build the preview annotations with `SIRI_AI_PREVIEW` only when that SDK
-is selected. The installed Xcode 27.1/macOS 27.0.1 combination can build the base integration, but cannot
-validate the new preview's compiler metadata or runtime behavior. Xcode 27.3 beta can run on macOS
-26.6 or later; installing the compiler alone does not upgrade the running operating system.
+is selected. The Mac runs macOS 27.3. Xcode 27.3 beta (`27C5020n`) is installed separately at
+`/Applications/Xcode-27.3.app`; the original `/Applications/Xcode.app` remains Xcode 27.1.
+Use an explicit developer directory rather than changing the machine-wide selection.
 
 ```sh
-DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer xcodebuild \
+  -project Tinycast.xcodeproj -scheme Tinycast -configuration AppleDevelopment \
+  -derivedDataPath build/SiriPreview MYCAST_SIRI_PREVIEW=SIRI_AI_PREVIEW build
+DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer \
   node Scripts/check-apple-intelligence.mjs \
-  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode siri
+  build/SiriPreview/Build/Products/AppleDevelopment/Mycast.app --mode all
 ```
+
+The November 4 preview build passed these checks. Its extracted metadata contains 23 tool intents
+and five compiled skills. `ProcessSkillsBundle` must produce
+`Contents/Resources/Metadata.appintents/Skills.skillsc`; a copied source folder is insufficient.
 
 The preview does not need a separate Siri entitlement. Test signed physical-device actions and Siri
 Evaluations separately; passing this prerequisite check is not functional acceptance. See

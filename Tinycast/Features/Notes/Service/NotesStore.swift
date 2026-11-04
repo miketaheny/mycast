@@ -237,12 +237,17 @@ final class NotesStore {
         guard permitsApply() else { return false }
         cancelSearch()
         let repository = repository
+        let selectedID = activeID
+        let revision = sourceRevision
+        let epoch = editorEpoch
         let result = await detached {
             try repository.load(id)
         } recover: {
             repository.fileURL(for: id)
         }
-        guard permitsApply(), !Task.isCancelled else { return false }
+        guard permitsApply(), !Task.isCancelled, repository.notesDirectory == notesDirectory,
+            selectedID == activeID, revision == sourceRevision, epoch == editorEpoch
+        else { return false }
         switch result {
         case .success(let document):
             apply(document, summaries: summaries)

@@ -32,7 +32,9 @@ enum ClipAnswerGenerationService {
         try await permit()
         let session: LanguageModelSession
         if selection == .privateCloudCompute {
-            guard #available(macOS 27.0, *) else { throw AIProviderError.unavailable("macOS 27 required") }
+            guard #available(macOS 27.0, *) else {
+                throw AIProviderError.unavailable(PrivateCloudComputeStatus.requiresSystemUpdate.message)
+            }
             let status = PrivateCloudComputeProvider.status()
             guard status.isAvailable else { throw AIProviderError.unavailable(status.message) }
             session = LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions)

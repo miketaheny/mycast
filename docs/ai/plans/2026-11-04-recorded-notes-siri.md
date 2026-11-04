@@ -50,9 +50,9 @@ These observations describe the inspected working tree, not a released or valida
 | [SiriCoordinator](../../../Tinycast/Features/Siri/Service/SiriCoordinator.swift), [SiriContentService](../../../Tinycast/Features/Siri/Service/SiriContentService.swift) | AppCore-owned actions, live category gates, cancellation and committed-write acknowledgments | Bounded content reads, shared generation behavior and explicit durable operation results |
 | [SiriEntities](../../../Tinycast/Features/Siri/Service/SiriEntities.swift), [find/open intents](../../../Tinycast/Features/Siri/Service/SiriFindIntents.swift) | Note and recording entities; query and exact-open paths | Match excerpts, date/availability fields, bounded result sets, rename/replacement tests and useful disambiguation |
 | [SiriContentIntents](../../../Tinycast/Features/Siri/Service/SiriContentIntents.swift) | Create Note, start/stop recording, read transcript and generate recap; mutating intents require authentication | Start has no title parameter. Mutating results are dialogs/snippets without typed entity returns. No saved-summary read, template, draft or generation-job entity/status action |
-| [SiriContentService](../../../Tinycast/Features/Siri/Service/SiriContentService.swift) | Recap awaits generation and creates a separate Markdown note after a source equality check | No durable draft/job lifecycle. A non-Apple default is currently replaced with on-device Apple Intelligence, unlike the Notes UI |
+| [SiriContentService](../../../Tinycast/Features/Siri/Service/SiriContentService.swift) | Recap uses the configured AI default, awaits generation and creates a separate Markdown note after source/default/consent/destination checks | No durable draft/job lifecycle; live provider quality remains unverified |
 | [NoteRecording](../../../Tinycast/Features/Notes/Model/NoteRecording.swift), [NoteGenerationService](../../../Tinycast/Features/Notes/Service/NoteGenerationService.swift) | Completed summary, source transcript, optional personal-note snapshot and model label; bounded generation without tools/web | No explicit adoption history or persistent job. Siri recap currently omits the UI's optional personal-note input |
-| [SiriSearchIndex](../../../Tinycast/Features/Siri/Service/SiriSearchIndex.swift), [settings](../../../Tinycast/Features/Siri/Settings/SiriSettingsStore.swift) | Opt-in Notes/recordings categories, content indexing, purge/rebuild paths | Separate local discovery from Spotlight body consent. Reads materialize whole libraries and the coordinator retains full text for indexed records |
+| [SiriSearchIndex](../../../Tinycast/Features/Siri/Service/SiriSearchIndex.swift), [settings](../../../Tinycast/Features/Siri/Settings/SiriSettingsStore.swift) | Opt-in Notes/recordings categories, content indexing, purge/rebuild paths; coordinator retains metadata and content digests | Separate local discovery from Spotlight body consent; reads still materialize whole libraries during reconciliation |
 | [SiriContextModifier](../../../Tinycast/Features/Siri/UI/SiriContextModifier.swift), [recap skill](../../../Tinycast/Features/Siri/Resources/Skills.skillsbundle/Skills/create-meeting-recap/SKILL.md) | Selected-view context and recap guidance exist; tool annotations are conditionally compiled | Prove visible-window lifecycle, compiled preview metadata, skill discovery and actual conversations |
 
 Pensiv's native meeting/template/draft/job implementation is a reference for desired behavior. Its
@@ -61,10 +61,11 @@ Mycast is already a native AppKit/SwiftUI application with App Intents sources i
 
 ## Platform and discovery gate
 
-Verified for this adaptation: macOS **27.3 (26C5035r)**; selected
-`/Applications/Xcode.app/Contents/Developer` is **Xcode 27.1 (27A9275)** with the **macOS 27.0 SDK**.
-Its inspected AppIntents interface provides the schema macro, not `@AppIntent(.tool)`.
-The OS update alone has therefore not completed the preview toolchain prerequisite.
+Verified for this adaptation: macOS **27.3 (26C5035r)** and separately installed
+`/Applications/Xcode-27.3.app` **Xcode 27.3 (27C5020n)** with the **macOS 27.3 SDK**.
+The development-signed preview compiles `@AppIntent(.tool)`, extracts 23 tool intents and compiles
+five app skills. The original `/Applications/Xcode.app` remains Xcode 27.1 for base-build checks.
+Installed discovery and physical Siri acceptance remain separate from this compilation evidence.
 
 Keep the macOS 26 deployment floor and ordinary Debug build. With a matching preview SDK, validate
 the existing `SIRI_AI_PREVIEW` source gate through `MYCAST_SIRI_PREVIEW` in the `AppleDevelopment`
@@ -134,8 +135,8 @@ already saved. Job ownership must survive the window closing and stop coherently
 or app shutdown, including pending microphone permission and finalization.
 
 Resolve `AISettingsStore.defaultModel` through the same `AIProviderFactory` and `AppleAIRoutingPolicy`
-used by the Notes UI. Remove the Siri-only non-Apple-to-Apple substitution as part of convergence, or
-return an explicit unsupported-route result before submission. Apple Automatic may select PCC under
+used by the Notes UI. The original Siri-only non-Apple-to-Apple substitution has been removed.
+Apple Automatic may select PCC under
 the existing policy and consent; explicit on-device selection must not silently become cloud. Route,
 consent and source changes across suspension invalidate pending output. Provider failure does not
 authorize a different provider. Personal notes enter the prompt only through explicit inclusion.
@@ -171,7 +172,8 @@ visible active Notes selection and test stale, hidden and competing windows.
 
 Extend the existing `create-meeting-recap` skill in the app's one `Skills.skillsbundle`; do not add a
 second bundle. Its flow is find/disambiguate, select the default or enabled template, request a draft,
-check status and open review. Update the current Apple-only wording when provider parity is implemented.
+check status and open review. The existing skill now describes the configured AI route; status and
+adoption steps remain conditional on implementing their real actions.
 Describe missing transcripts, changed sources and failures truthfully. Skills guide selection; code
 enforces permissions, operation ownership and adoption. Verify resource compilation and installed
 discovery with the matching SDK; source presence alone is insufficient.

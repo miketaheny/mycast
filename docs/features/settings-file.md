@@ -1,5 +1,11 @@
 # Settings file
 
+Siri content exposure (`siriEnabled`, category switches and Clips scope/body controls) and
+`aiPrivateCloudEnabled` deliberately have no `SettingsFileKey`. They are capability grants made on
+this Mac through Settings, so neither a file import nor a backup can grant them. PCC synthetic
+verification is session-only. See [Siri privacy](siri.md#consent-identity-and-indexing) and
+[AI settings](ai.md#settings-and-backup-boundary).
+
 An opt-in mirror of Tinycast's preferences, the launcher's items and all of window management in
 `~/.config/tinycast/settings.json`, switched on in **Settings → Backup → Settings File**. `UserDefaults`
 stays the store; the file follows it, and an edit made to the file applies at once. The machinery lives

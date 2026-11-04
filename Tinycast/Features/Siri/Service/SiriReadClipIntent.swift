@@ -6,6 +6,7 @@ import AppIntents
 #endif
 struct SiriReadClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Read Saved Clip in Mycast"
+    static let description = IntentDescription("Return a saved clip’s retained text and coverage without fetching its webpage.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
     @Parameter(title: "Saved clip", description: "The saved clip whose retained content should be read.")

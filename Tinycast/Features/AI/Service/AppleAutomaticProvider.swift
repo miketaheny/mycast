@@ -5,30 +5,39 @@ struct AppleAutomaticProvider: AIProvider {
     let settings: AISettingsStore
     let guardrails: SystemLanguageModel.Guardrails
     var workload: AppleAIWorkload = .chat
+    var onResolvedRoute: AppleAIRoutePresentation?
 
     func stream(_ request: AIRequest) -> AIProviderStream {
         AIProviderStream { continuation in
             let task = Task.detached {
                 do {
-                    let selection = try await AIProviderFactory.resolveAppleSelection(
-                        selection: .appleAutomatic, request: request, settings: settings, workload: workload)
-                    try Task.checkCancellation()
                     let revision = await settings.privateCloudRevision
-                    let provider: any AIProvider
-                    if selection == .privateCloudCompute {
-                        provider = PrivateCloudComputeProvider(settings: settings, consentRevision: revision)
-                    } else {
-                        provider = AppleIntelligenceProvider(guardrails: guardrails)
-                    }
-                    let prepared = AIRequest(
-                        instructions: workload == .chat && selection.isOnDevice ? nil : request.instructions,
-                        messages: workload == .chat && selection.isPrivateCloud
-                            ? Self.boundedMessages(for: request) : request.messages,
-                        maxOutputTokens: selection.isOnDevice
-                            ? min(request.maxOutputTokens, AppleAIRoutingPolicy.localOutputTokens)
-                            : request.maxOutputTokens,
-                        webSearch: false, tools: [], conversationID: request.conversationID)
                     try await settings.withPrivateCloudConsent(revision: revision) {
+                        let selection = try await AIProviderFactory.resolveAppleSelection(
+                            selection: .appleAutomatic, request: request, settings: settings,
+                            workload: workload)
+                        try Task.checkCancellation()
+                        try await settings.validatePrivateCloudConsent(revision: revision)
+                        try await onResolvedRoute?(
+                            selection.isPrivateCloud ? .privateCloudCompute : .appleIntelligence)
+                        try Task.checkCancellation()
+                        try await settings.validatePrivateCloudConsent(revision: revision)
+                        let provider: any AIProvider
+                        if selection == .privateCloudCompute {
+                            provider = PrivateCloudComputeProvider(
+                                settings: settings, consentRevision: revision)
+                        } else {
+                            provider = AppleIntelligenceProvider(guardrails: guardrails)
+                        }
+                        let prepared = AIRequest(
+                            instructions: workload == .chat && selection.isOnDevice
+                                ? nil : request.instructions,
+                            messages: workload == .chat && selection.isPrivateCloud
+                                ? Self.boundedMessages(for: request) : request.messages,
+                            maxOutputTokens: selection.isOnDevice
+                                ? min(request.maxOutputTokens, AppleAIRoutingPolicy.localOutputTokens)
+                                : request.maxOutputTokens,
+                            webSearch: false, tools: [], conversationID: request.conversationID)
                         for try await event in provider.stream(prepared) {
                             try Task.checkCancellation()
                             try await settings.validatePrivateCloudConsent(revision: revision)
@@ -57,6 +66,9 @@ extension AIProviderFactory {
         selection: AIModelSelection, request: AIRequest, settings: AISettingsStore,
         workload: AppleAIWorkload
     ) async throws -> AIModelSelection {
+        if let message = AppleAIRoutingPolicy.unavailability(for: selection, workload: workload) {
+            throw AIProviderError.unavailable(message)
+        }
         guard selection == .appleAutomatic else { return selection }
         try settings.validatePrivateCloudConsent()
         guard settings.isRouteEnabled(.appleAutomatic), AppleAIRoutingPolicy.accepts(request) else {

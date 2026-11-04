@@ -6,9 +6,14 @@ struct AppleIntelligenceProvider: AIProvider {
     var outputTokenLimit: Int { AppleAIRoutingPolicy.localOutputTokens }
     /// The caller's, not a constant: the default filter refuses text the reader already wrote.
     let guardrails: SystemLanguageModel.Guardrails
+    private let onResolvedRoute: AppleAIRoutePresentation?
 
-    init(guardrails: SystemLanguageModel.Guardrails = .default) {
+    init(
+        guardrails: SystemLanguageModel.Guardrails = .default,
+        onResolvedRoute: AppleAIRoutePresentation? = nil
+    ) {
         self.guardrails = guardrails
+        self.onResolvedRoute = onResolvedRoute
     }
 
     static func status() -> AppleIntelligenceStatus {
@@ -29,6 +34,8 @@ struct AppleIntelligenceProvider: AIProvider {
                     if let message = Self.status().message {
                         throw AIProviderError.unavailable(message)
                     }
+                    try await onResolvedRoute?(.appleIntelligence)
+                    try Task.checkCancellation()
                     let turn = Self.turn(for: request)
                     guard let prompt = turn.prompt else {
                         throw AIProviderError.responseFailed(String(localized: "There was nothing to send."))

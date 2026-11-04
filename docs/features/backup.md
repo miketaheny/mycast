@@ -29,6 +29,9 @@ in the feature documentation. Clearing or importing Clipboard History does not c
   config must not be able to grant something the user never granted. `FallbackStore` is the second
   case: its order and checkboxes live on their own `UserDefaults` keys precisely so an import cannot
   arm **Run Shell Command** in someone's launcher. This change adds *content*, never a capability.
+- **Siri exposure and PCC consent stay local.** `aiPrivateCloudEnabled`, the Siri master/category
+  switches and Clips collection/body grants are excluded. Import cannot enable indexing or cloud
+  processing. PCC's successful synthetic verification is session-only; it is never restored.
 - **No absolute path may enter a `.tinycast`.** A clip's `imagePath` names a file on the Mac that wrote
   it, so `BackupClipboardItem` carries a bundle-relative `imageName` instead. `backup-archive-test`
   asserts the produced file contains neither `/Users` nor `/Library` — the analogue of

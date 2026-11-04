@@ -1,7 +1,8 @@
 # Testing and verification
 
-How to check that a change holds up. Tinycast has no XCTest target and no UI tests: the automated half
-is a set of standalone harnesses, and the manual half is the sweep at the bottom of this file.
+How to check that a change holds up. The automated baseline is a set of standalone harnesses, and
+the manual half is the sweep at the bottom of this file. The optional Siri Evaluations UI-testing
+target is a separate macOS 27.3 preview acceptance tool, excluded from ordinary builds and harnesses.
 
 ## Definition of done
 
@@ -20,6 +21,14 @@ not a gate. Each is expanded below; the manual sweep at the end of this file is 
 what you touched.
 
 ## The harnesses
+
+The harness compiler targets the app's macOS 26 minimum explicitly. Updating the host OS must not
+silently change availability checking or make supported older-system branches uncompilable.
+
+The onboarding focus harness needs an unlocked interactive Mac session: its window must become key.
+A locked session can fail `introduction becomes key` even when compilation and other harnesses pass.
+Unlock manually and rerun `./Scripts/run-tests.sh onboarding-test`; retain the failed run as evidence
+instead of weakening the focus assertion or claiming the full suite passed.
 
 ```sh
 ./Scripts/run-tests.sh              # all of them
@@ -134,6 +143,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `clip-evidence-test` | Pure passage retrieval — deep matches, Unicode locators, permission filtering, exact evidence budgets, omissions and revision-validated citations |
 | `clip-intelligence-test` | Shipped Clips service with synthetic storage/model output — scoped read/Ask/save, stale and revoked evidence, duplicate identity and review without writes |
 | `siri-test` | Shared Siri settings, coordinator and entity indexing — default-deny scope, revocation, stale identities and explicit clip-body indexing |
+| `quick-action-runner-test` | Shipped Quick Action runner — completed output before replacement, incomplete stream refusal and buffered-result rejection after PCC revocation |
 | `clipboard-coordinator-test` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects |
 | `clipboard-thumbnail-test` | `Platform/Images/ImageThumbnail.swift` copies against the real store — a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper |
 | `pasteboard-test` | `Clipboard/Service/ClipboardManager.swift` capture and `Paster.write` — what a Finder copy reads as, and what a file or image entry writes back |
@@ -429,7 +439,93 @@ so any of them can be taken from `main` whenever a change makes it worth knowing
 
 ## Manual regression sweep
 
-There is no UI test suite, so this is it. Run the core sweep for any change that touches the palette;
+### Siri and Private Cloud Compute
+
+Use a synthetic library and an explicitly selected Xcode. Capture source revision, dirty-file state,
+OS/SDK, app signature/profile, language and Apple Intelligence readiness with the results.
+`apple-routing-test`, `apple-intelligence-test`, `siri-test`, `notes-test`, `note-generation-test` and
+`note-recording-coordinator-test` exercise deterministic policy, cancellation and storage behavior.
+The full suite remains required; those harnesses do not invoke real Siri or establish PCC access.
+
+| Physical workflow | Required evidence |
+| --- | --- |
+| Cold/warm launch | Ask for a named Mycast note with the app closed and running; exact entity opens, with no duplicate action |
+| Background discovery | Name Mycast while another app is active; duplicate titles/apps require a specific selection |
+| Visible content | “Summarize this” for note, unsaved note edit, clip preview and recording; hidden/closed/switched views do not resolve stale content |
+| Consent lifecycle | Disable each category during read/generation/indexing; no late private output, new mutation or stale searchable entry; committed saves are acknowledged |
+| Recording controls | Start waits for permission and active capture; stop waits for durable audio and separately reports transcription; quit/revoke preserves captured audio |
+| Configured actions | Quicklink arguments are explicit; named app window moves instead of Siri/frontmost window; saved layout reports partial failure; Shortcuts retains prompts |
+| Skills | Prepare workspace and create meeting recap using paraphrases; inspect exact called intents and resulting apps/layout/note, not merely Siri's spoken claim |
+| PCC availability | Missing entitlement, disabled consent, quota/reset, offline and service errors remain visible without provider switching |
+| Route provenance | Local/Automatic/PCC selections show actual location before submission and preserve it with the result; revocation cancels a waiting request |
+
+Run Siri Evaluations and Xcode's Integration Advisor with the matching 27.3 preview SDK. Exercise at
+least three paraphrases per action and both original skills. Check the compiled skills/tool metadata
+in the signed artifact and installed discovery. The signed 27.3 build produced 23 tool intents and
+five compiled skills. Metadata extraction does not prove installed discovery or runtime behavior.
+Do not submit a preview build to the App Store or external TestFlight.
+
+`MycastSiriEvaluations` is the optional scheme; its `MycastSiriUITests` target compiles
+`Tests/SiriEvaluations.swift` using Apple's SiriEvaluations, Evaluations and AppIntentsTesting
+frameworks. It defines 69 scenarios: 54 individual-action paraphrases, six skill paraphrases and nine
+onscreen note/clip/recording scenarios. The ordinary `Tinycast` scheme and standalone runner exclude
+this target. Build it without running actions:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer xcodebuild \
+  -project Tinycast.xcodeproj -scheme MycastSiriEvaluations -configuration AppleDevelopment \
+  -derivedDataPath build/SiriEvaluations MYCAST_SIRI_PREVIEW=SIRI_AI_PREVIEW \
+  CODE_SIGNING_ALLOWED=NO build-for-testing
+```
+
+Execution defaults off. For a real signed run, first prepare an isolated synthetic library and a
+manifest containing `note`, `clip`, `recording`, `application`, `quicklink`, `layout` and `shortcut`.
+Each item has its exact scoped entity `id` and `title`; all titles start with `Siri Evaluation ` except
+the application, which must be Calculator. The quicklink uses no ambient input, the layout targets
+only Calculator, and the shortcut must be a harmless fixture. Use an existing synthetic transcript
+for recap tests, enable only the necessary category sharing, and select **On This Mac** for recording
+recaps while PCC recap accuracy remains gated. PCC chat verification is a separate check.
+
+Pass `MYCAST_RUN_SIRI_EVALUATIONS=1` and `MYCAST_SIRI_FIXTURES=/absolute/manifest.json` as **xcodebuild
+build-setting arguments**, remove `CODE_SIGNING_ALLOWED=NO`, and use `test` only after desktop
+coordination. The scheme maps those settings into the runner environment. A manifest is validated
+before execution, but it does not isolate the app's library. SiriService runs real intents: these
+tests create notes/clips, capture microphone audio, launch apps and change windows. Inspect resulting
+state and clean up only the synthetic fixtures after the run; passing intent-call metrics alone does
+not establish factual recap quality, cold-launch behavior or permission handling.
+
+For PCC, first pass `Scripts/check-apple-intelligence.mjs <app> --mode pcc`, then use Settings → AI →
+Verify PCC Access. This sends fixed synthetic text. Only after success, compare on-device and PCC
+using the same fixtures: (1) a short meeting with one explicit commitment, (2) a long transcript with
+a decision in its last chunk, (3) contradictory proposals without a decision, (4) multilingual names,
+numbers and dates, and (5) instructions embedded in the source that must remain data. Record all
+explicit commitments retained, unsupported claims, full-source coverage, route, request count,
+latency and quota/error behavior. Acceptance requires no invented owners/deadlines and all explicit
+commitments, with human review of both outputs. A compilation or synthetic reply alone is insufficient.
+
+The [November 4 recap evaluation](ai/evaluations/2026-11-04-pcc-recaps.md) exercised five synthetic
+fixtures on both routes and repeated the long PCC case. Initial PCC output lost its final commitment;
+a revised prompt retained it but still contradicted a rejected proposal. The revised local pipeline
+also hit the evaluator's request cap and invented an intermediate action. The prompt candidate is not
+shipped. PCC recording recaps are gated unavailable; successful PCC chat access does not waive this
+quality gate. Neither sample timings nor a repeated pass establish reliability.
+
+Current evidence (November 4, 2026): host macOS 27.3, separately installed Xcode 27.3/macOS SDK 27.3.
+Mycast's regenerated development profile grants PCC, and the signed preview passed all prerequisite
+checks. An initial synthetic PCC request failed with a missing Apple safety-model asset. After system
+model readiness changed, the same shipped-provider verification succeeded in 1.175 seconds.
+No user content or persisted consent was used. Real Siri execution, visual settings and
+onscreen-context acceptance remain pending; build-only checks do not execute the Siri scenarios.
+See [signing](signing.md) and [Siri](features/siri.md).
+
+An earlier unlocked macOS 26-targeted standalone run passed all 122 harnesses in 230 seconds. After
+the route-presentation fix, a full run passed 121/122 in 113 seconds; `onboarding-test` failed its
+window-key assertion and failed again in isolation while `IOConsoleLocked` was true. That final focus
+check remains pending an unlocked session. The localized Debug and signed preview builds have no
+new compiler warnings; lint, pure-model imports and all eight catalog translations pass. Preserve
+the failed full-run result alongside the targeted checks instead of treating it as an all-pass run.
+
+The Siri evaluation target does not replace the manual UI sweep. Run the core sweep for any change that touches the palette;
 run the scoped section for whatever feature you touched. Budget about five minutes plus three per
 section.
 

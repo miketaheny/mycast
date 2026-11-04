@@ -12,6 +12,13 @@ enum AppleAIRoutingPolicy {
     static let localOutputTokens = 1_024
     static let tokenReserve = 256
 
+    static func unavailability(for selection: AIModelSelection, workload: AppleAIWorkload) -> String? {
+        guard workload == .recordingNotes,
+            selection == .appleAutomatic || selection == .privateCloudCompute
+        else { return nil }
+        return String(localized: "Private Cloud Compute recording recaps are unavailable pending accuracy validation.")
+    }
+
     static func selection(
         workload: AppleAIWorkload, inputBytes: Int, localFits: Bool
     ) -> AIModelSelection {

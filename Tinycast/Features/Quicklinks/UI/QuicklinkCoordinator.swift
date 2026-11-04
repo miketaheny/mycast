@@ -82,24 +82,25 @@ final class QuicklinkCoordinator {
     func openQuicklink(
         id: UUID, explicitValues: [String: String], permits: @MainActor () -> Bool
     ) async throws {
-        guard permits(), let quicklink = openableQuicklink(id: id) else { throw SiriFailure.disabled }
-        guard !SnippetTemplateEngine.readsAmbientInput(quicklink.link) else { throw SiriFailure.ambientInput }
+        guard permits(), settings.quicklinksEnabled else { throw QuicklinkError.disabled }
+        guard let quicklink = openableQuicklink(id: id) else { throw QuicklinkError.staleReference }
+        guard !SnippetTemplateEngine.readsAmbientInput(quicklink.link) else { throw QuicklinkError.ambientInput }
         let arguments = SnippetTemplateEngine.declaredArguments(in: quicklink.link)
         guard Set(explicitValues.keys).isSubset(of: Set(arguments.map(\.name))),
             arguments.allSatisfy({ argument in
                 guard let value = explicitValues[argument.name], !argument.options.isEmpty else { return true }
                 return argument.options.contains(value)
             })
-        else { throw SiriFailure.invalidArguments }
+        else { throw QuicklinkError.invalidArguments }
         let context = SnippetTemplateEngine.ExpansionContext(
             clipboardHistory: [], selection: "", now: Date(), calendar: .current,
             locale: .current, timeZone: .current)
         let expanded = SnippetTemplateEngine.expand(
             text: quicklink.link, context: context, userArguments: explicitValues,
             encoding: QuicklinkDestination.usesURLEncoding(quicklink.link) ? .percentEncoding : .none)
-        guard expanded.missingArguments.isEmpty else { throw SiriFailure.invalidArguments }
+        guard expanded.missingArguments.isEmpty else { throw QuicklinkError.invalidArguments }
         try Task.checkCancellation()
-        guard permits(), openableQuicklink(id: id) == quicklink else { throw SiriFailure.staleReference }
+        guard permits(), openableQuicklink(id: id) == quicklink else { throw QuicklinkError.staleReference }
         if windowController.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
         try await QuicklinkLauncher.open(
             expanded.text, openWithBundleID: quicklink.openWithBundleID,

@@ -270,6 +270,9 @@ final class QuickActionCoordinator {
         do {
             let text = try await produce(state, previewing: previewing)
             guard !Task.isCancelled else { return }
+            if let revision = state.privateCloudRevision {
+                try core.aiSettings.validatePrivateCloudConsent(revision: revision)
+            }
             state.finish(text)
             if previewing { return }
             deliver(text, to: target, action: state.action)
@@ -315,15 +318,34 @@ final class QuickActionCoordinator {
         if state.action.usesTranslationFramework {
             return try await TextTranslator.translate(state.original, to: state.targetLanguage)
         }
+        let mine = generation
+        let onRoute: AppleAIRoutePresentation = { [weak self] route in
+            guard let self, self.generation == mine, !Task.isCancelled else {
+                throw CancellationError()
+            }
+            state.resolvedModel = route
+            if !streaming {
+                self.core.showProgress(
+                    String(localized: "AI provider: \(route.appleRouteTitle)"),
+                    onCancel: { [weak self] in self?.cancel() })
+            }
+        }
         let provider: any AIProvider
         if let selection = state.overrideModel {
             provider = try AIProviderFactory.make(
                 selection: selection, settings: core.aiSettings,
                 subscription: core.chatGPTSubscription, installedAI: core.installedAI,
-                guardrails: .permissiveContentTransformations, workload: .textTransformation)
+                guardrails: .permissiveContentTransformations, workload: .textTransformation,
+                onResolvedRoute: onRoute)
         } else {
-            provider = try core.quickActionProvider(for: state.action)
+            provider = try core.quickActionProvider(for: state.action, onResolvedRoute: onRoute)
         }
+        let selection = state.overrideModel ?? store.model(for: state.action) ?? core.aiSettings.defaultModel
+        state.requestedModel = selection
+        let revision = core.aiSettings.privateCloudRevision
+        state.privateCloudRevision =
+            selection == .appleAutomatic || selection == .privateCloudCompute
+            ? revision : nil
         return try await QuickActionRunner.run(
             state.action, selection: state.original, using: provider,
             instructionOverride: store.settings.instructionOverride(for: state.action),
@@ -331,6 +353,11 @@ final class QuickActionCoordinator {
             onDelta: { delta in
                 guard streaming else { return }
                 state.append(delta)
+            },
+            validateResult: {
+                if let revision = state.privateCloudRevision {
+                    try self.core.aiSettings.validatePrivateCloudConsent(revision: revision)
+                }
             })
     }
 

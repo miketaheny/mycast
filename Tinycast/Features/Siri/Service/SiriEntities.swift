@@ -3,6 +3,10 @@ import CoreSpotlight
 import UniformTypeIdentifiers
 
 struct SiriNoteEntity: IndexedEntity {
+    #if SIRI_AI_PREVIEW
+    @available(macOS 27.3, *)
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Note"
     static let defaultQuery = SiriNoteQuery()
     let id: String
@@ -46,6 +50,10 @@ struct SiriNoteQuery: EntityStringQuery {
 }
 
 struct SiriClipEntity: IndexedEntity {
+    #if SIRI_AI_PREVIEW
+    @available(macOS 27.3, *)
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Saved Clip"
     static let defaultQuery = SiriClipQuery()
     let id: String
@@ -106,23 +114,32 @@ struct SiriClipQuery: EntityStringQuery {
 }
 
 struct SiriRecordingEntity: IndexedEntity {
+    #if SIRI_AI_PREVIEW
+    @available(macOS 27.3, *)
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    #endif
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Recording"
     static let defaultQuery = SiriRecordingQuery()
     let id: String
     @Property(title: "Title") var title: String
+    @Property(title: "Updated") var modifiedAt: Date
     private let indexedText: String
 
     init(record: SiriRecord, scope: String, indexContent: Bool = false) {
         id = record.scopedID(bundleIdentifier: scope)
         indexedText = indexContent ? record.text : ""
         title = record.title
+        modifiedAt = record.modifiedAt
     }
 
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(modifiedAt.formatted(date: .abbreviated, time: .shortened))")
+    }
 
     var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
         attributes.title = title
+        attributes.contentModificationDate = modifiedAt
         attributes.textContent = indexedText
         return attributes
     }

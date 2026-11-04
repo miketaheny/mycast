@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreMedia
+import Synchronization
 
 @MainActor
 final class NoteAudioCapture {
@@ -38,7 +39,8 @@ final class NoteAudioCapture {
         defer { if generation == operation { starting = false } }
         let permission = AVCaptureDevice.authorizationStatus(for: .audio)
         let granted = permission == .notDetermined
-            ? await AVCaptureDevice.requestAccess(for: .audio) : permission == .authorized
+            ? try await Self.requestPermission { AVCaptureDevice.requestAccess(for: .audio, completionHandler: $0) }
+            : permission == .authorized
         try Task.checkCancellation()
         guard generation == operation else { throw CancellationError() }
         guard granted else { throw Failure.microphoneDenied }
@@ -111,6 +113,40 @@ final class NoteAudioCapture {
         stopTask = task
         defer { stopTask = nil }
         try await task.value
+    }
+
+    static func requestPermission(
+        using request: (@escaping @Sendable (Bool) -> Void) -> Void
+    ) async throws -> Bool {
+        let state = Mutex<(continuation: CheckedContinuation<Bool, Error>?, finished: Bool)>((nil, false))
+        let granted = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let installed = state.withLock { state in
+                    guard !state.finished else { return false }
+                    state.continuation = continuation
+                    return true
+                }
+                guard installed else { continuation.resume(throwing: CancellationError()); return }
+                request { granted in
+                    let continuation = state.withLock { state in
+                        guard !state.finished else { return Optional<CheckedContinuation<Bool, Error>>.none }
+                        state.finished = true
+                        defer { state.continuation = nil }
+                        return state.continuation
+                    }
+                    continuation?.resume(returning: granted)
+                }
+            }
+        } onCancel: {
+            let continuation = state.withLock { state in
+                state.finished = true
+                defer { state.continuation = nil }
+                return state.continuation
+            }
+            continuation?.resume(throwing: CancellationError())
+        }
+        try Task.checkCancellation()
+        return granted
     }
 
     private func failed(_ message: String, operation: UUID) {

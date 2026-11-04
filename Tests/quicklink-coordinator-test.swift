@@ -18,6 +18,7 @@ struct QuicklinkCoordinatorTests {
         try await hotKeySelectedTextTargets()
         try await hotKeyCopiesOnce()
         try await plainLink()
+        try await explicitIntentArguments()
         try copying()
         try editing()
         try await deleting()
@@ -38,6 +39,43 @@ struct QuicklinkCoordinatorTests {
                 fixture.core.messages == ["Couldn’t get the selected text"],
                 "an empty \(token) reports the failure")
             expect(fixture.injector.copies == 1, "an unreadable \(token) is tried once with ⌘C")
+        }
+    }
+
+    static func explicitIntentArguments() async throws {
+        for token in ["selection", "clipboard"] {
+            let fixture = try Fixture(link: "https://example.com/?q={\(token)}")
+            defer { fixture.cleanUp() }
+            fixture.injector.selection = "private selection"
+            do {
+                try await fixture.coordinator.openQuicklink(id: fixture.link.id, explicitValues: [:], permits: { true })
+                expect(false, "ambient input is refused")
+            } catch QuicklinkError.ambientInput {
+                expect(QuicklinkLauncher.opened.isEmpty && fixture.injector.copies == 0,
+                       "ambient input cannot open a link or request a copy")
+            }
+        }
+        let fixture = try Fixture(link: "https://example.com/?q={argument name=\"Query\"}")
+        defer { fixture.cleanUp() }
+        fixture.injector.selection = "private selection"
+        try await fixture.coordinator.openQuicklink(
+            id: fixture.link.id, explicitValues: ["Query": "Swift & macOS"], permits: { true })
+        expect(QuicklinkLauncher.opened.first?.link == "https://example.com/?q=Swift%20%26%20macOS",
+               "only the supplied argument is encoded and opened")
+        expect(fixture.injector.copies == 0, "explicit arguments never request selected text")
+        QuicklinkLauncher.opened = []
+        do {
+            try await fixture.coordinator.openQuicklink(id: fixture.link.id, explicitValues: [:], permits: { true })
+            expect(false, "missing arguments are refused")
+        } catch QuicklinkError.invalidArguments {
+            expect(QuicklinkLauncher.opened.isEmpty, "missing arguments never report a successful open")
+        }
+        do {
+            try await fixture.coordinator.openQuicklink(
+                id: fixture.link.id, explicitValues: ["Query": "test"], permits: { false })
+            expect(false, "revoked permission is refused")
+        } catch QuicklinkError.disabled {
+            expect(QuicklinkLauncher.opened.isEmpty, "revoked permission cannot open a destination")
         }
     }
 

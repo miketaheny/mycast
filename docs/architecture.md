@@ -1,5 +1,22 @@
 # Architecture
 
+## Mycast Siri and Apple processing
+
+`AppCore` owns `SiriCoordinator`, `SiriSettingsStore`, `SiriContentService` and `SiriLauncherService`.
+The same coordinator is registered as an App Intents dependency at startup and stopped at teardown.
+It gates every request, owns cancellation, and reconciles a channel-specific Core Spotlight index.
+Content operations reuse Notes/Clips services; launcher operations reuse Quicklinks, Apple Shortcuts
+and named-window/layout operations. Views consume the coordinator through their environment.
+
+The AI provider layer independently owns processing location. Automatic resolves a complete request
+to the existing local provider or `PrivateCloudComputeProvider` before generation; a job never changes
+that route silently. AISettingsStore owns PCC consent, synthetic verification and active-work
+cancellation. Siri owns neither an inference model nor another copy of feature state.
+
+See [Siri contracts](features/siri.md), [AI routing](features/ai.md), and the
+[routing/exposure decision](ai/decisions/2026-11-04-siri-pcc.md). macOS 26 base compilation,
+development signing, preview metadata extraction and live PCC acceptance are separate gates.
+
 How Tinycast is wired together. Per-feature internals live in [features/](README.md#features);
 conventions for writing new code live in [standards.md](standards.md).
 

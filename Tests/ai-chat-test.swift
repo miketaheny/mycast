@@ -56,6 +56,8 @@ struct AIChatTests {
         await regenerateAsksTheSameQuestionAgain()
         await requestsIdentifyTheirConversation()
         await automaticReceivesCompleteHistoryBeforeRouting()
+        await routesArePresentedBeforeTransmissionAndRejectSupersededReplies()
+        await revokedConsentRejectsBufferedEvents()
         await aConversationIsLiveOnOneSurfaceAtATime()
         await theWindowFollowsTheOpenPolicy()
         await everyStateReportsAFinishedReply()
@@ -1393,6 +1395,69 @@ extension AIChatTests {
         expect(provider.requests.first?.messages.count == 3, "Automatic preserves the newest question too")
     }
 
+    static func routesArePresentedBeforeTransmissionAndRejectSupersededReplies() async {
+        let (store, directory) = temporaryStore("resolved-route-presentation")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let chat = AIChatState(history: store)
+        let first = chat.routePresentationForNextReply()
+        let provider = StalledProvider()
+        chat.send("First synthetic question", using: provider, model: .appleAutomatic)
+        do {
+            try first(.privateCloudCompute)
+            expect(chat.usage?.resolvedModel == .privateCloudCompute,
+                   "the resolved route is visible before the provider emits response events")
+        } catch {
+            expect(false, "the active reply accepts its resolved route")
+        }
+        chat.cancel()
+        let second = chat.routePresentationForNextReply()
+        chat.send("Second synthetic question", using: provider, model: .appleAutomatic)
+        do {
+            try first(.privateCloudCompute)
+            expect(false, "a cancelled route callback must reject a newer reply")
+        } catch {
+            expect(chat.session.messages.last?.usage?.resolvedModel == nil,
+                   "a stale route does not change the newer reply")
+        }
+        do {
+            try second(.appleIntelligence)
+            expect(chat.usage?.resolvedModel == .appleIntelligence, "the newer reply owns its route")
+        } catch {
+            expect(false, "the newer reply accepts its route")
+        }
+        chat.cancel()
+        do {
+            try second(.privateCloudCompute)
+            expect(false, "a cancelled reply must reject route presentation before transmission")
+        } catch {
+            expect(true, "cancellation prevents route presentation and transmission")
+        }
+        provider.finishAll()
+        await Task.yield()
+    }
+
+    static func revokedConsentRejectsBufferedEvents() async {
+        let (store, directory) = temporaryStore("revoked-buffered-reply")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let chat = AIChatState(history: store)
+        let provider = StalledProvider()
+        let gate = ResultGate()
+        chat.send(
+            "Private question", using: provider, model: .privateCloudCompute,
+            validateResult: {
+                guard gate.permitted else { throw AIProviderError.unavailable("Revoked") }
+            })
+        await settle(chat)
+        gate.permitted = false
+        provider.finishAll()
+        await settle(chat)
+        expect(chat.session.messages.last?.state == .failed, "Revoked buffered completion remains failed")
+        expect(chat.lastAssistantText == "Revoked", "No buffered response text is accepted after revocation")
+        expect(
+            store.session(id: chat.session.id)?.messages.last?.state == .failed,
+            "Revoked completion cannot become a successful persisted reply")
+    }
+
     /// Naming hangs off this hook, so a state made after it is set must be told too.
     static func everyStateReportsAFinishedReply() async {
         let (store, directory) = temporaryStore("finished")
@@ -1848,6 +1913,11 @@ extension AIChatTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
     }
+}
+
+@MainActor
+private final class ResultGate {
+    var permitted = true
 }
 
 /// Holds every reply open until told to finish, so a test can switch surfaces mid-answer.

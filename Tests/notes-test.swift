@@ -27,6 +27,7 @@ struct NotesTests {
         try await testGeneratedNotesPreserveDrafts()
         try await testGeneratedNotesCancellation()
         try await testGeneratedNotesUseCurrentFolder()
+        try await testOpeningPreservesConcurrentEdits()
         try await testReadOnlyDocumentsDoNotCreateStorage()
         try await testReadOnlyDocumentsPreserveDrafts()
         try await testReadOnlyDocumentsFollowIdentityAndFolder()
@@ -80,6 +81,26 @@ struct NotesTests {
         }
     }
 
+    private static func testOpeningPreservesConcurrentEdits() async throws {
+        let root = temporaryRoot("open-concurrent-edit")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let first = try repository.create(title: "First", source: "Original")
+        let second = try repository.create(title: "Second", source: "Other")
+        let store = NotesStore(repository: repository, loadSelection: { first.id })
+        defer { store.stop() }
+        _ = await store.start()
+        var checks = 0
+        let opened = await store.select(second.id) {
+            checks += 1
+            if checks == 2 { store.updateSource("Typed while opening") }
+            return true
+        }
+        check("opening cannot replace an edit made during its read",
+            !opened && store.activeID == first.id && store.source == "Typed while opening" && store.isDirty)
+        _ = await store.flush()
+    }
+
     private static func testReadOnlyDocumentsPreserveDrafts() async throws {
         let root = temporaryRoot("readonly-draft")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -125,7 +146,9 @@ struct NotesTests {
             _ = try first.load(old.id)
             check("an old filename cannot resolve after rename", false)
         } catch {
-            check("a renamed file keeps its content under the new identity", try first.load(replacement).source == "First library")
+            check(
+                "a renamed file keeps its content under the new identity",
+                try first.load(replacement).source == "First library")
         }
 
         await store.relocate(to: second)

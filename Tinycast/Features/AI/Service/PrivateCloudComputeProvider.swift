@@ -3,8 +3,24 @@ import FoundationModels
 import Security
 
 struct PrivateCloudComputeProvider: AIProvider {
-    var settings: AISettingsStore?
-    var consentRevision: Int = 0
+    private let settings: AISettingsStore?
+    private let consentRevision: Int
+    private let onResolvedRoute: AppleAIRoutePresentation?
+
+    init(
+        settings: AISettingsStore, consentRevision: Int,
+        onResolvedRoute: AppleAIRoutePresentation? = nil
+    ) {
+        self.settings = settings
+        self.consentRevision = consentRevision
+        self.onResolvedRoute = onResolvedRoute
+    }
+
+    private init() {
+        settings = nil
+        consentRevision = 0
+        onResolvedRoute = nil
+    }
 
     static func status() -> PrivateCloudComputeStatus {
         guard #available(macOS 27.0, *) else { return .requiresSystemUpdate }
@@ -67,6 +83,11 @@ struct PrivateCloudComputeProvider: AIProvider {
                             String(localized: "This request is too long. Shorten it or start a new chat."))
                     }
                     let operation: @Sendable () async throws -> Void = {
+                        try await onResolvedRoute?(.privateCloudCompute)
+                        try Task.checkCancellation()
+                        if let settings {
+                            try await settings.validatePrivateCloudConsent(revision: consentRevision)
+                        }
                         let turn = AppleIntelligenceProvider.turn(for: request)
                         guard let prompt = turn.prompt else { throw AIProviderError.malformedResponse }
                         let model = PrivateCloudComputeLanguageModel()

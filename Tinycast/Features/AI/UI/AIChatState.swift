@@ -41,7 +41,8 @@ final class AIChatState {
     func send(
         _ input: String, using provider: any AIProvider, model: AIModelSelection? = nil,
         webSearch: Bool = false, instructions: String? = nil,
-        contextBudget: Int = ChatSession.defaultTextBudget, toolScope: String? = nil
+        contextBudget: Int = ChatSession.defaultTextBudget, toolScope: String? = nil,
+        validateResult: @escaping @MainActor @Sendable () throws -> Void = {}
     ) -> Bool {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !pendingAttachments.isEmpty, !isStreaming else { return false }
@@ -54,7 +55,7 @@ final class AIChatState {
         if let model { session.model = model }
         startReply(
             using: provider, webSearch: webSearch, instructions: instructions,
-            contextBudget: contextBudget)
+            contextBudget: contextBudget, validateResult: validateResult)
         return true
     }
 
@@ -64,23 +65,35 @@ final class AIChatState {
         history.setModel(model, id: session.id)
     }
 
+    func routePresentationForNextReply() -> AppleAIRoutePresentation {
+        let expected = replyGeneration + 1
+        return { [weak self] route in
+            guard let self, self.isStreaming, self.replyGeneration == expected else {
+                throw CancellationError()
+            }
+            self.receive(.usage(AIUsage(resolvedModel: route)))
+        }
+    }
+
     /// Asks again for the last reply; the question and its attachments go out as they first did.
     @discardableResult
     func regenerate(
         using provider: any AIProvider, model: AIModelSelection? = nil, webSearch: Bool = false,
-        instructions: String? = nil, contextBudget: Int = ChatSession.defaultTextBudget
+        instructions: String? = nil, contextBudget: Int = ChatSession.defaultTextBudget,
+        validateResult: @escaping @MainActor @Sendable () throws -> Void = {}
     ) -> Bool {
         guard !isStreaming, session.dropTrailingReply() else { return false }
         notice = nil
         if let model { session.model = model }
         startReply(
             using: provider, webSearch: webSearch, instructions: instructions,
-            contextBudget: contextBudget)
+            contextBudget: contextBudget, validateResult: validateResult)
         return true
     }
 
     private func startReply(
-        using provider: any AIProvider, webSearch: Bool, instructions: String?, contextBudget: Int
+        using provider: any AIProvider, webSearch: Bool, instructions: String?, contextBudget: Int,
+        validateResult: @escaping @MainActor @Sendable () throws -> Void
     ) {
         let request = AIRequest(
             instructions: instructions,
@@ -102,6 +115,7 @@ final class AIChatState {
                     guard let self, !Task.isCancelled, self.replyGeneration == generation else {
                         return
                     }
+                    try validateResult()
                     self.receive(event)
                 }
                 guard let self, !Task.isCancelled, self.replyGeneration == generation,

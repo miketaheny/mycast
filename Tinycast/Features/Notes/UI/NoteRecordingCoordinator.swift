@@ -67,7 +67,7 @@ final class NoteRecordingCoordinator {
 
     func openRecording(_ id: UUID, permitsApply: @MainActor () -> Bool = { true }) async throws {
         guard settings.notesEnabled, !stopping, permitsApply() else { throw CancellationError() }
-        let record = try await readRecording(id)
+        let record = try await readRecording(id, refreshing: true)
         try Task.checkCancellation()
         guard settings.notesEnabled, !stopping, permitsApply() else { throw CancellationError() }
         if !recordings.contains(where: { $0.id == id }) { recordings.append(record.metadata) }
@@ -265,6 +265,11 @@ final class NoteRecordingCoordinator {
     func retryPrivateCloud() { generateNotes(selection: .privateCloudCompute) }
     func retryOnDevice() { generateNotes(selection: .appleIntelligence) }
 
+    var generationUnavailableReason: String? {
+        guard let selection = core.aiSettings.defaultModel else { return nil }
+        return AppleAIRoutingPolicy.unavailability(for: selection, workload: .recordingNotes)
+    }
+
     private func generateNotes(selection override: AIModelSelection?) {
         guard let selected, !selected.transcript.isEmpty, !isBusy, !isRecording,
             settings.notesEnabled
@@ -291,7 +296,9 @@ final class NoteRecordingCoordinator {
                 resolved = try await AIProviderFactory.resolveAppleSelection(
                     selection: selection, request: request, settings: core.aiSettings, workload: .recordingNotes)
             } catch {
-                canRetryPrivateCloud = (selection.isPrivateCloud || selection == .appleAutomatic)
+                canRetryPrivateCloud = AppleAIRoutingPolicy.unavailability(
+                    for: selection, workload: .recordingNotes) == nil
+                    && (selection.isPrivateCloud || selection == .appleAutomatic)
                     && !(error is CancellationError)
                 throw error
             }
@@ -303,7 +310,8 @@ final class NoteRecordingCoordinator {
             do {
                 provider = try AIProviderFactory.make(
                     selection: resolved, settings: core.aiSettings, subscription: core.chatGPTSubscription,
-                    installedAI: core.installedAI, guardrails: .permissiveContentTransformations)
+                    installedAI: core.installedAI, guardrails: .permissiveContentTransformations,
+                    workload: .recordingNotes)
             } catch {
                 canRetryPrivateCloud = resolved.isPrivateCloud && !(error is CancellationError)
                 throw error
@@ -469,9 +477,9 @@ final class NoteRecordingCoordinator {
         if pendingSaves[record.id] == record { pendingSaves.removeValue(forKey: record.id) }
     }
 
-    private func readRecording(_ id: UUID) async throws -> NoteRecording {
+    private func readRecording(_ id: UUID, refreshing: Bool = false) async throws -> NoteRecording {
         if let pending = pendingSaves[id] { return pending }
-        if let selectedDetail, selectedDetail.id == id { return selectedDetail }
+        if !refreshing, let selectedDetail, selectedDetail.id == id { return selectedDetail }
         let repository = repository
         let worker = Task.detached(priority: .utility) {
             try Task.checkCancellation()

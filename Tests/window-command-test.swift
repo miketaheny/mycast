@@ -94,6 +94,7 @@ struct WindowCommandTests {
     }
 
     static func main() {
+        testTargetOwnership()
         testCatalog()
         testConventionLock()
         testTiling()
@@ -111,6 +112,27 @@ struct WindowCommandTests {
 
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
+    }
+
+    static func testTargetOwnership() {
+        expect(WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 42, windowProcess: 42, isTerminated: false),
+            "the requested live application's own window is permitted")
+        expect(!WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 99, windowProcess: 99, isTerminated: false),
+            "Siri's newly frontmost process cannot replace the requested application")
+        expect(!WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 42, windowProcess: 99, isTerminated: false),
+            "a window belonging to another process is rejected")
+        expect(!WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 42, windowProcess: 42, isTerminated: true),
+            "an application that terminated after lookup is rejected")
+        expect(!WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 42, windowProcess: nil, isTerminated: false),
+            "failure to resolve the window owner fails closed")
+        expect(!WindowTargetPolicy.permits(
+            expectedProcess: 42, applicationProcess: 42, windowProcess: 42, isTerminated: nil),
+            "a missing running application fails closed")
     }
 
     // MARK: - Catalog

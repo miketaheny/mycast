@@ -26,6 +26,7 @@ struct SiriFindNotesIntent: AppIntent {
 #endif
 struct SiriFindClipsIntent: AppIntent {
     static let title: LocalizedStringResource = "Find Clips in Mycast"
+    static let description = IntentDescription("Find saved clips by title, content, tags, or notes.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
     @Parameter(title: "Search", description: "Words to find in saved clip titles, content, tags, or notes.")
@@ -89,6 +90,7 @@ struct SiriOpenNoteIntent: AppIntent {
 #endif
 struct SiriOpenClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Preview Saved Clip in Mycast"
+    static let description = IntentDescription("Preview a saved clip in Mycast without opening its URL or copying its text.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Parameter(title: "Saved clip") var target: SiriClipEntity

@@ -57,7 +57,7 @@ targets:
           - Resources/EmojiKeywords
           - Features/Siri/Resources/Skills.skillsbundle
       - path: Tinycast/Features/Siri/Resources/Skills.skillsbundle
-        type: folder
+        type: file
         buildPhase: resources
       # A folder reference keeps the packs in their own directory, which `EmojiIndex` lists.
       - path: Tinycast/Resources/EmojiKeywords
@@ -109,7 +109,8 @@ targets:
       configs:
         AppleDevelopment:
           PRODUCT_NAME: Mycast
-          MYCAST_DEVELOPMENT_PROFILE: Mycast Dev Development
+          MYCAST_APP_ENTITLEMENTS: Tinycast/Tinycast-PCC.entitlements
+          MYCAST_DEVELOPMENT_PROFILE: Mycast Dev PCC Development
           PROVISIONING_PROFILE_SPECIFIER: "$(MYCAST_DEVELOPMENT_PROFILE)"
         # Debug is its own channel, so a local build never corrupts the installed app's state.
         Debug:
@@ -172,3 +173,36 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "$(TINYCAST_BUNDLE_IDENTIFIER).dictation"
         SKIP_INSTALL: YES
         SWIFT_OPTIMIZATION_LEVEL: -O
+
+  MycastSiriUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    deploymentTarget: "27.3"
+    sources:
+      - Tests/SiriEvaluations.swift
+    dependencies:
+      - target: Tinycast
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mycast.app.dev.sirievaluations
+        PRODUCT_MODULE_NAME: MycastSiriUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tinycast
+        SKIP_INSTALL: YES
+        MYCAST_RUN_SIRI_EVALUATIONS: "0"
+        MYCAST_SIRI_FIXTURES: ""
+
+schemes:
+  MycastSiriEvaluations:
+    build:
+      targets:
+        Tinycast: [test]
+        MycastSiriUITests: [test]
+    test:
+      config: AppleDevelopment
+      macroExpansion: MycastSiriUITests
+      environmentVariables:
+        MYCAST_RUN_SIRI_EVALUATIONS: "$(MYCAST_RUN_SIRI_EVALUATIONS)"
+        MYCAST_SIRI_FIXTURES: "$(MYCAST_SIRI_FIXTURES)"
+      targets:
+        - MycastSiriUITests
