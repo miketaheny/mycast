@@ -520,8 +520,10 @@ See [signing](signing.md) and [Siri](features/siri.md).
 
 An earlier unlocked macOS 26-targeted standalone run passed all 122 harnesses in 230 seconds. After
 the route-presentation fix, a full run passed 121/122 in 113 seconds; `onboarding-test` failed its
-window-key assertion and failed again in isolation while `IOConsoleLocked` was true. That final focus
-check remains pending an unlocked session. The localized Debug and signed preview builds have no
+window-key assertion and failed again in isolation while `IOConsoleLocked` was true. After the user
+unlocked the Mac, an isolated rerun from `6fe62cd3` passed in 19 seconds (2.4 seconds execution).
+This closes the focus check; it does not change the earlier full-run result. Live Siri evaluations
+remain deferred at the user's request. The localized Debug and signed preview builds have no
 new compiler warnings; lint, pure-model imports and all eight catalog translations pass. Preserve
 the failed full-run result alongside the targeted checks instead of treating it as an all-pass run.
 
