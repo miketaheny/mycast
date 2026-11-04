@@ -126,6 +126,22 @@ enum SettingsBackupCoverage {
         AppSettingsKey.aiInstalledProviders.rawValue:
             "Installed commands and their accounts belong to this Mac; an import must not enable "
             + "their discovery on another one.",
+        AppSettingsKey.aiPrivateCloudEnabled.rawValue:
+            "Consent to send content to Private Cloud Compute belongs to this Mac and cannot be imported.",
+        AppSettingsKey.siriEnabled.rawValue:
+            "Siri access is granted on this Mac and cannot be enabled by importing settings.",
+        AppSettingsKey.siriShareNotes.rawValue:
+            "Permission to expose authored notes to Siri is local to this Mac.",
+        AppSettingsKey.siriShareClips.rawValue:
+            "Permission to expose saved clips to Siri is local to this Mac.",
+        AppSettingsKey.siriShareAllClipCollections.rawValue:
+            "Permission to expose all clip collections belongs to this Mac.",
+        AppSettingsKey.siriClipCollections.rawValue:
+            "The selected Siri clip collections are a local access grant.",
+        AppSettingsKey.siriIndexClipBody.rawValue:
+            "Permission to index saved clip bodies belongs to this Mac.",
+        AppSettingsKey.siriShareRecordings.rawValue:
+            "Permission to expose recording transcripts to Siri is local to this Mac.",
         AppSettingsKey.aiConnections.rawValue:
             "AI connection metadata stays on the Mac with the Keychain credentials it describes.",
         AppSettingsKey.aiDefaultModel.rawValue:

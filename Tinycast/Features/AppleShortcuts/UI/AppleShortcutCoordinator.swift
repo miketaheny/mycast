@@ -45,6 +45,23 @@ final class AppleShortcutCoordinator {
         shortcuts?.first { $0.id == id }?.name
     }
 
+    func currentLibrary() async throws -> [AppleShortcut] {
+        guard settings.appleShortcutsEnabled else { throw SiriFailure.disabled }
+        let found = try await AppleShortcutRunner.list()
+        try Task.checkCancellation()
+        guard settings.appleShortcutsEnabled else { throw SiriFailure.disabled }
+        return found
+    }
+
+    func run(id: UUID, permits: @MainActor () -> Bool) async throws {
+        let found = try await currentLibrary()
+        guard found.contains(where: { $0.id == id }) else { throw SiriFailure.staleReference }
+        try Task.checkCancellation()
+        guard permits(), settings.appleShortcutsEnabled else { throw SiriFailure.disabled }
+        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
+        try await AppleShortcutRunner.run(id: id)
+    }
+
     // MARK: - Feature presence
 
     /// Off forgets the library but frees nothing: only a successful read may say what is gone.

@@ -19,6 +19,8 @@ extension View {
             .environment(core.palette)
             .environment(core.appIndex)
             .environment(core.clipboardStore)
+            .environment(core.clipCoordinator)
+            .environment(core.siri)
             .environment(core.favorites)
             .environment(core.visibility)
             .environment(core.aliases)

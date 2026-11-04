@@ -83,6 +83,15 @@ enum SnippetTemplateEngine {
     private static let maximumReferenceDepth = 5
     private static let comparisonLocale = Locale(identifier: "en_US_POSIX")
 
+    static func readsAmbientInput(_ text: String) -> Bool {
+        parseSegments(text).contains { segment in
+            switch segment {
+            case .clipboard, .selection: true
+            default: false
+            }
+        }
+    }
+
     static func expand(
         _ record: StoredSnippet,
         snippets: [StoredSnippet],

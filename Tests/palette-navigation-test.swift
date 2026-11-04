@@ -190,7 +190,9 @@ struct PaletteNavigationTests {
             "closing a command editor restores its browser query and selection")
         expect(commands.pop() && commands.mode == .launcher, "the command browser returns to root search")
 
-        for mode: PaletteMode in [.snippetEditor, .quicklinkEditor, .eventEditor, .customCommandEditor] {
+        for mode: PaletteMode in [
+            .snippetEditor, .quicklinkEditor, .eventEditor, .customCommandEditor, .clipEditor
+        ] {
             let switched = searchingLauncher()
             switched.push(mode: mode)
             switched.push(mode: .clipboard)

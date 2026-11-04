@@ -10,6 +10,7 @@ final class AppCore {
     let appIndex: AppIndex
     let customCommands = CustomCommandStore()
     let quicklinks = QuicklinkStore()
+    let savedClips = SavedClipStore(root: AppPaths.applicationSupport().appending(path: "Clips"))
     let windowLayouts = WindowLayoutStore()
     let customWindowSizes = CustomWindowSizeStore()
     let rooms = RoomStore()
@@ -72,7 +73,29 @@ final class AppCore {
     let aiChats: AIChatSurfacesState
     let aiSettings = AISettingsStore(
         environmentStore: .keychain,
-        isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable })
+        isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable },
+        privateCloudStatus: { PrivateCloudComputeProvider.status() })
+    let siriSettings = SiriSettingsStore()
+    @ObservationIgnored private(set) lazy var siriContent: SiriContentService = SiriContentService(core: self)
+    @ObservationIgnored private(set) lazy var siriLauncher: SiriLauncherService = SiriLauncherService(
+        settings: settings, appIndex: appIndex, quicklinks: quicklinks, layouts: windowLayouts,
+        quicklinkCoordinator: quicklinkCoordinator, shortcutCoordinator: appleShortcutCoordinator,
+        windowCoordinator: windowCommandCoordinator, layoutCoordinator: windowLayoutCoordinator,
+        permits: { [weak self] in self?.siri.allows(.launcher) == true })
+    @ObservationIgnored private(set) lazy var siri: SiriCoordinator = SiriCoordinator(
+        settings: siriSettings, bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.mycast.app.dev",
+        records: { [unowned self] kind in
+            if kind.isContent { return try await siriContent.records(kind) }
+            return try await siriLauncher.records(kind: kind)
+        }, perform: { [unowned self] action in
+            if action.category == .launcher { return try await siriLauncher.perform(action) }
+            return try await siriContent.perform(action)
+        }, featureEnabled: { [unowned self] category in
+            switch category {
+            case .notes, .recordings: return settings.notesEnabled
+            case .clips, .launcher: return true
+            }
+        })
     let mcpSettings = MCPSettingsStore()
     let mcpOAuth = MCPOAuthManager()
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
@@ -115,6 +138,9 @@ final class AppCore {
         paletteCoordinator: paletteCoordinator,
         clipboardHistory: { [unowned self] in self.snippetCoordinator.clipboardHistoryForExpansion() },
         core: self)
+
+    @ObservationIgnored private(set) lazy var clipCoordinator = SavedClipCoordinator(
+        store: savedClips, core: self)
 
     @ObservationIgnored private(set) lazy var paletteCoordinator = PaletteCoordinator(
         palette: palette, settings: settings, appIndex: appIndex,
@@ -164,6 +190,10 @@ final class AppCore {
         paletteCoordinator: paletteCoordinator, core: self)
     /// Window state, not a preference: it rides `UserDefaults` like the active note's filename.
     private nonisolated static let noteFormattingBarKey = "notesFormattingBarExpanded"
+    @ObservationIgnored private(set) lazy var noteRecordings = NoteRecordingCoordinator(
+        repository: NoteRecordingRepository(
+            directory: AppPaths.applicationSupport().appending(path: "NoteRecordings")),
+        settings: settings, models: dictationModels, core: self)
     @ObservationIgnored private(set) lazy var notesCoordinator = NotesCoordinator(
         store: notesStore,
         settings: settings,
@@ -301,6 +331,8 @@ final class AppCore {
             menuSearchCoordinator.applyEnabled()
             fileSearchCoordinator.applyPolicy()
             notesCoordinator.applyEnabled()
+            siri.onRevoked = { [weak self] in self?.siriContent.revoke($0) }
+            siri.start()
             installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
             chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
             aiChatCoordinator.applyEnabled()
@@ -531,6 +563,9 @@ final class AppCore {
     }
 
     func stopDictationForTermination() async {
+        siri.stop()
+        aiSettings.cancelPrivateCloudVerification()
+        await noteRecordings.stop()
         if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
         dictationAudioDucker.restoreImmediately()
         await dictationAudioDucker.waitForTransition()
@@ -587,6 +622,7 @@ final class AppCore {
         textInjector.prepareForTermination()
         snippetListener.stop()
         snippetsStore.stop()
+        clipCoordinator.stop()
         aiChats.reset()
         chatGPTSubscription.stop()
         mcpOAuth.stop()
@@ -643,7 +679,7 @@ final class AppCore {
         return try AIProviderFactory.make(
             selection: selection, settings: aiSettings, subscription: chatGPTSubscription,
             installedAI: installedAI,
-            guardrails: .permissiveContentTransformations)
+            guardrails: .permissiveContentTransformations, workload: .textTransformation)
     }
 
     // MARK: - Feature switches
@@ -699,10 +735,37 @@ final class AppCore {
                 $0.windowSwitchCoordinator.applyEnabled()
                 $0.menuSearchCoordinator.applyEnabled()
             })
-        track({ _ = $0.notesEnabled }, reproject: { $0.notesCoordinator.applyEnabled() })
+        track({ _ = $0.notesEnabled }, reproject: {
+            $0.notesCoordinator.applyEnabled()
+            $0.siri.invalidate()
+        })
+        track(notesStore, {
+            _ = $0.summaries
+            _ = $0.notesDirectory
+            _ = $0.isDirty
+        }, reproject: { $0.siri.invalidate() })
+        track(savedClips, { _ = $0.clips }, reproject: { $0.siri.invalidate() })
+        track(noteRecordings, { _ = $0.recordings }, reproject: { $0.siri.invalidate() })
         track(
             { _ = $0.notesShowsInMenuBar }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
-        track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
+        track(noteRecordings, {
+            _ = $0.recordingID
+            _ = $0.activity
+        }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
+        track({ _ = $0.aiEnabled }, reproject: {
+            $0.aiChatCoordinator.applyEnabled()
+            if !$0.settings.aiEnabled {
+                $0.noteRecordings.cancelGeneration()
+                $0.aiSettings.cancelPrivateCloudVerification()
+            }
+        })
+        track(aiSettings, {
+            _ = $0.defaultModel
+            _ = $0.disabledRoutes
+            _ = $0.enabledInstalledProviders
+            _ = $0.connections
+            _ = $0.privateCloudRevision
+        }, reproject: { $0.noteRecordings.cancelGeneration() })
         track(
             { _ = $0.dictationIdleRelease },
             reproject: {

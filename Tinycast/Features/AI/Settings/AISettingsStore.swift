@@ -4,6 +4,89 @@ import Observation
 @MainActor
 @Observable
 final class AISettingsStore {
+    var privateCloudEnabled: Bool {
+        didSet {
+            defaults.set(privateCloudEnabled, forKey: AppSettingsKey.aiPrivateCloudEnabled.rawValue)
+            privateCloudRevision &+= 1
+            if !privateCloudEnabled {
+                privateCloudVerified = false
+                verificationTask?.cancel()
+                verificationTask = nil
+                isVerifyingPrivateCloud = false
+            }
+        }
+    }
+    private(set) var privateCloudRevision = 0
+    private(set) var privateCloudVerified = false
+    private(set) var isVerifyingPrivateCloud = false
+    private(set) var privateCloudVerificationMessage: String?
+    @ObservationIgnored private var verificationTask: Task<Void, Never>?
+    @ObservationIgnored let privateCloudStatus: @Sendable () -> PrivateCloudComputeStatus
+
+    var canUsePrivateCloud: Bool {
+        privateCloudEnabled && privateCloudVerified && privateCloudStatus().isAvailable
+    }
+
+    var canUseAppleAutomatic: Bool {
+        privateCloudEnabled && privateCloudVerified
+            && [.available, .quotaReached].contains(privateCloudStatus())
+    }
+
+    func validatePrivateCloudConsent(revision: Int? = nil) throws {
+        guard privateCloudEnabled, revision == nil || revision == privateCloudRevision else {
+            throw AIProviderError.unavailable(String(localized: "Private Cloud Compute is turned off."))
+        }
+        guard privateCloudVerified else {
+            throw AIProviderError.unavailable(
+                String(localized: "Verify Private Cloud Compute access in AI Settings first."))
+        }
+    }
+
+    func validatePrivateCloudAccess(revision: Int? = nil) throws {
+        try validatePrivateCloudConsent(revision: revision)
+        let status = privateCloudStatus()
+        guard status.isAvailable else { throw AIProviderError.unavailable(status.message) }
+    }
+
+    func cancelPrivateCloudVerification() {
+        privateCloudRevision &+= 1
+        verificationTask?.cancel()
+        verificationTask = nil
+        isVerifyingPrivateCloud = false
+        privateCloudVerified = false
+    }
+
+    func verifyPrivateCloud(using verify: @escaping @Sendable () async throws -> Void) {
+        guard privateCloudEnabled, !isVerifyingPrivateCloud else { return }
+        let status = privateCloudStatus()
+        guard status.isAvailable else {
+            privateCloudVerificationMessage = status.message
+            return
+        }
+        let revision = privateCloudRevision
+        isVerifyingPrivateCloud = true
+        privateCloudVerificationMessage = nil
+        verificationTask = Task { [weak self] in
+            do {
+                try await verify()
+                try Task.checkCancellation()
+                guard let self, self.privateCloudEnabled, self.privateCloudRevision == revision else {
+                    return
+                }
+                self.privateCloudVerified = true
+                self.privateCloudVerificationMessage = String(
+                    localized: "Private Cloud Compute access verified for this session.")
+            } catch {
+                guard let self, self.privateCloudRevision == revision else { return }
+                self.privateCloudVerified = false
+                self.privateCloudVerificationMessage = error.localizedDescription
+            }
+            guard let self, self.privateCloudRevision == revision else { return }
+            self.isVerifyingPrivateCloud = false
+            self.verificationTask = nil
+        }
+    }
+
     private let defaults: UserDefaults
 
     private(set) var connections: [AIConnection] {
@@ -79,9 +162,12 @@ final class AISettingsStore {
     init(
         defaults: UserDefaults = .standard,
         environmentStore: InstalledAIEnvironmentStore = .none,
-        isAppleIntelligenceAvailable: @escaping @Sendable () -> Bool = { false }
+        isAppleIntelligenceAvailable: @escaping @Sendable () -> Bool = { false },
+        privateCloudStatus: @escaping @Sendable () -> PrivateCloudComputeStatus = { .requiresSystemUpdate }
     ) {
         self.defaults = defaults
+        self.privateCloudStatus = privateCloudStatus
+        privateCloudEnabled = defaults.bool(forKey: AppSettingsKey.aiPrivateCloudEnabled.rawValue)
         self.environmentStore = environmentStore
         self.isAppleIntelligenceAvailable = isAppleIntelligenceAvailable
         installedOverrides = Self.decodeInstalledOverrides(
@@ -254,7 +340,9 @@ final class AISettingsStore {
             disabledRoutes.remove(source.storageKey)
         } else {
             disabledRoutes.insert(source.storageKey)
-            if defaultModel?.source == source { defaultModel = firstAvailableSelection() }
+            if defaultModel?.source == source, source != .appleAutomatic, source != .privateCloudCompute {
+                defaultModel = firstAvailableSelection()
+            }
         }
         if defaultModel == nil { defaultModel = firstAvailableSelection() }
     }

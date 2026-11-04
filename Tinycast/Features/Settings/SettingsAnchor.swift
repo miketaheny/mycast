@@ -16,6 +16,8 @@ struct SettingsAnchor: Hashable, Sendable {
 // Named `<pane><Section>` throughout, so the constant for a section is always guessable from it.
 extension SettingsAnchor {
     static let generalGlobalShortcuts = Self(tab: .general, title: "Global Shortcuts")
+    static let generalSpotlight = Self(tab: .general, title: "Spotlight & ⌘Space")
+    static let generalSiri = Self(tab: .general, title: "Siri & Apple Intelligence")
     static let generalSearch = Self(tab: .general, title: "Search")
     static let generalHyperKey = Self(tab: .general, title: "Hyper Key")
     static let generalAppearance = Self(tab: .general, title: "Appearance")
@@ -46,6 +48,7 @@ extension SettingsAnchor {
     static let fallbacksFallbacks = Self(tab: .fallbacks, title: "Fallbacks")
 
     static let aiAI = Self(tab: .ai, title: "AI")
+    static let aiPrivateCloud = Self(tab: .ai, title: "Private Cloud Compute")
     static let aiProviders = Self(tab: .ai, title: "Providers")
     static let aiDefault = Self(tab: .ai, title: "Default")
     static let aiChat = Self(tab: .ai, title: "Chat")

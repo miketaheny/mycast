@@ -122,7 +122,20 @@ struct AIRequest: Equatable, Sendable {
     }
 }
 
+enum AppleAIResolvedRoute: String, Codable, Sendable {
+    case appleIntelligence
+    case privateCloudCompute
+
+    var appleRouteTitle: String {
+        switch self {
+        case .appleIntelligence: String(localized: "On This Mac")
+        case .privateCloudCompute: String(localized: "Private Cloud Compute")
+        }
+    }
+}
+
 struct AIUsage: Equatable, Sendable {
+    var resolvedModel: AppleAIResolvedRoute?
     var inputTokens: Int?
     var outputTokens: Int?
     /// Prompt tokens served from or written to a cache; Anthropic counts them outside `inputTokens`.
@@ -164,10 +177,14 @@ enum AIProviderError: LocalizedError, Equatable, Sendable {
     case unavailable(String)
     case responseFailed(String)
     case malformedResponse
+    case contextWindowExceeded
 
     var errorDescription: String? {
         switch self {
         case .unavailable(let message), .responseFailed(let message): return message
+        case .contextWindowExceeded:
+            return String(
+                localized: "This request exceeds the model’s context. Shorten it or start a new chat.")
         case .malformedResponse:
             return String(localized: "The provider returned malformed streaming data.")
         }

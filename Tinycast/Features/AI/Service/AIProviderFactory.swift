@@ -11,9 +11,23 @@ enum AIProviderFactory {
         installedAI: InstalledAIManager,
         keyStore: KeychainSecretStore = .aiAPIKeys,
         guardrails: SystemLanguageModel.Guardrails = .default,
-        toolServers: AIToolServerSession? = nil
+        toolServers: AIToolServerSession? = nil,
+        workload: AppleAIWorkload = .chat
     ) throws -> any AIProvider {
         switch selection {
+        case .appleAutomatic:
+            try settings.validatePrivateCloudConsent()
+            return AppleAutomaticProvider(settings: settings, guardrails: guardrails, workload: workload)
+        case .privateCloudCompute:
+            try settings.validatePrivateCloudAccess()
+            guard settings.isRouteEnabled(.privateCloudCompute) else {
+                throw AIProviderError.unavailable(
+                    String(localized: "Private Cloud Compute is disabled in AI Settings."))
+            }
+            let revision = settings.privateCloudRevision
+            return PrivateCloudComputeProvider {
+                try settings.validatePrivateCloudConsent(revision: revision)
+            }
         case .appleIntelligence:
             guard settings.isRouteEnabled(.appleIntelligence) else {
                 throw AIProviderError.unavailable(

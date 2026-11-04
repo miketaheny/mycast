@@ -1,5 +1,74 @@
 # Signing
 
+## Mycast Apple development signing
+
+The personal Mycast fork uses **AppleDevelopment** for a provisioned local build. Debug and Release
+retain the upstream signing settings described below. AppleDevelopment keeps `com.mycast.app.dev`,
+so its data remains in the same development channel; changing the signing identity can require renewed
+macOS privacy grants.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
+  -project Tinycast.xcodeproj -scheme Tinycast -configuration AppleDevelopment \
+  -derivedDataPath build/DerivedData build
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  node Scripts/check-apple-intelligence.mjs \
+  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode signing
+```
+
+The main app target selects `Mycast Dev Development` through `MYCAST_DEVELOPMENT_PROFILE` and uses
+the existing Apple Development certificate for team `8HN43DU2A9`. The profile setting belongs only to
+the main app target, never to embedded helpers. Keep private keys, downloaded profiles, and signing
+metadata outside the repository.
+
+### Private Cloud Compute prerequisite
+
+PCC requires the `com.apple.developer.private-cloud-compute` managed entitlement in **both** the app's
+signature and its matching provisioning profile. An ad-hoc signature, SDK symbol availability, or a
+profile issued for another application does not grant access. Confirm the account still meets
+[Apple's eligibility requirements](https://developer.apple.com/private-cloud-compute/).
+
+As verified on November 4, 2026, Mycast Dev is registered and has a Mac development profile, but that
+profile **does not grant PCC**. Apple's public App Store Connect API rejects enabling
+`PRIVATE_CLOUD_COMPUTE`, although it returns that capability for existing approved apps. The Apple
+Developer portal sign-in returned HTTP 503 during setup. Enable the managed capability for
+`com.mycast.app.dev` in the portal when available, then regenerate and install its development profile.
+Do not set the PCC entitlement on a build using the current ordinary development profile.
+
+After a matching profile grants PCC, build AppleDevelopment with
+`MYCAST_APP_ENTITLEMENTS=Tinycast/Tinycast-PCC.entitlements` and, if its name changes,
+`MYCAST_DEVELOPMENT_PROFILE="<the regenerated profile name>"`. Verify the resulting artifact:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  node Scripts/check-apple-intelligence.mjs \
+  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode pcc
+```
+
+This checks the bundle, certificate, profile, device, SDK, runtime, and entitlement. It does not make a
+model request. Complete the app's synthetic PCC verification before enabling user-content processing.
+
+### Siri AI developer preview prerequisite
+
+The custom-tool preview requires the macOS 27.3 SDK, a physical Mac running macOS 27.3 or later, and
+a development-signed build. Build the preview annotations with `SIRI_AI_PREVIEW` only when that SDK
+is selected. The installed Xcode 27.1/macOS 27.0.1 combination can build the base integration, but cannot
+validate the new preview's compiler metadata or runtime behavior. Xcode 27.3 beta can run on macOS
+26.6 or later; installing the compiler alone does not upgrade the running operating system.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
+  node Scripts/check-apple-intelligence.mjs \
+  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode siri
+```
+
+The preview does not need a separate Siri entitlement. Test signed physical-device actions and Siri
+Evaluations separately; passing this prerequisite check is not functional acceptance. See
+[Apple's preview requirements](https://developer.apple.com/documentation/appintents/siri-ai-developer-preview)
+and [Xcode 27.3 requirements](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes).
+
+## Upstream Tinycast signing
+
 Tinycast is signed with a **stable self-signed identity** called `Tinycast Self-Signed`. Keeping the
 _same_ identity on every build is what makes macOS remember the Accessibility permission across
 rebuilds and updates — ad-hoc signing changes every build and macOS forgets the grant.

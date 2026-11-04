@@ -52,6 +52,24 @@ return `OSStatus` synchronously, preserving event order and hold-to-talk release
 - **`HyperKeyTap`'s callback never waits on the main actor.** Every keystroke on the Mac passes through
   it, so the engine runs on the tap's own thread and only effects hop to main.
 
+## Spotlight setup guide
+
+Settings ▸ General ▸ **Spotlight & ⌘Space** contains three searchable disclosures: **Use Mycast with
+⌘Space**, **Restore Spotlight**, and **Reduce Spotlight background work**. `SpotlightSettingsSection`
+owns their instructions; `SettingsSearchCatalog` targets their labels through `.generalSpotlight`.
+The Keyboard and Spotlight buttons reuse `AppLauncher.openSettingsPane` and only open System Settings.
+The guide does not write macOS shortcuts, change login items, or alter Spotlight indexing automatically.
+
+Setup frees ⌘Space in Spotlight and competing launchers before recording it in **Show Launcher**;
+restoration clears or reassigns Mycast's binding before enabling Spotlight's. The user tests the chord
+after either change because a recorded binding alone does not prove system-wide registration succeeded.
+Performance guidance distinguishes result visibility from indexing and recommends targeted Search
+Privacy exclusions only when needed. [File Search](file-search.md) has its own filename index and
+separate scopes and ignore patterns; Spotlight exclusions do not configure it.
+
+The user-facing procedure and Apple references live in
+[Settings](../../website/content/docs/reference/settings.md#spotlight--space).
+
 ## Persistence
 
 Bindings persist as JSON strings under `hotkey.<action>` UserDefaults keys, computed in one place —

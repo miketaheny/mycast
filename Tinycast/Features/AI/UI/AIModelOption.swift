@@ -26,7 +26,7 @@ struct AIModelOption: Identifiable {
         func shown(_ models: [InstalledAIModel], _ source: AIModelSource) -> [InstalledAIModel] {
             models.filter { shown($0.id, source) }
         }
-        return groupedCatalog(
+        var groups = groupedCatalog(
             appleIntelligence: settings.isAppleIntelligenceAvailable()
                 && settings.isRouteEnabled(.appleIntelligence),
             codex: enabled.contains(.codex) && subscription.isConnected
@@ -42,6 +42,24 @@ struct AIModelOption: Identifiable {
                 trimmed.models.removeAll { !shown($0, .api(connection.id)) }
                 return trimmed
             })
+        if settings.canUseAppleAutomatic {
+            for selection: AIModelSelection in [.appleAutomatic, .privateCloudCompute]
+            where settings.isRouteEnabled(selection.source)
+                && (selection == .appleAutomatic || settings.canUsePrivateCloud)
+            {
+                groups.insert(
+                    AIModelOptionGroup(
+                        source: selection.source,
+                        title: String(localized: "Apple Intelligence"),
+                        options: [
+                            AIModelOption(
+                                selection: selection, title: selection.appleRouteTitle,
+                                sourceTitle: String(localized: "Apple Intelligence"),
+                                menuIcon: appleIntelligenceIcon)
+                        ]), at: 0)
+            }
+        }
+        return groups
     }
 
     /// An unrecognised model keeps the generic sparkle rather than borrowing someone's mark.
@@ -142,7 +160,7 @@ struct AIModelOption: Identifiable {
         let model = selection.model
         let effort: String?
         switch selection.source {
-        case .appleIntelligence:
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute:
             return selection
         case .codex:
             effort = subscription.models.first { $0.id == model }?.resolvedEffort(nil)
@@ -164,7 +182,7 @@ struct AIModelOption: Identifiable {
         guard let selection else { return [] }
         let model = selection.model
         switch selection.source {
-        case .appleIntelligence:
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute:
             return []
         case .codex:
             return subscription.models.first { $0.id == model }?.efforts ?? []

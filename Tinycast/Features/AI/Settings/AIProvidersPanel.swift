@@ -282,6 +282,7 @@ struct AIProvidersPanel: View {
 
     @ViewBuilder
     private var appleIntelligenceSections: some View {
+        AppleCloudSettingsSection()
         let available = settings.isAppleIntelligenceAvailable()
         if !settings.isRouteEnabled(.appleIntelligence) { turnedOffSection() }
         Section {
@@ -763,7 +764,7 @@ struct AIProvidersPanel: View {
     /// Opens on whichever route the default model uses, since that is the one most often checked.
     private var initialSelection: AIProviderRoute {
         switch settings.defaultModel?.source {
-        case .appleIntelligence?: return .appleIntelligence
+        case .appleIntelligence?, .appleAutomatic?, .privateCloudCompute?: return .appleIntelligence
         case .api(let id)?: return .api(id)
         case let source?:
             return source.installedKind.map(AIProviderRoute.installed) ?? .installed(.codex)

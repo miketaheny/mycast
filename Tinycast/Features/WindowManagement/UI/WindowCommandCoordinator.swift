@@ -33,6 +33,20 @@ final class WindowCommandCoordinator {
             cycle: settings.windowCycle)
     }
 
+    func placeWindow(id: WindowCommand.ID, application: NSRunningApplication) throws {
+        guard settings.windowManagementEnabled else { throw SiriFailure.disabled }
+        guard let command = WindowCommandCatalog.command(id: id),
+            command.kind == .geometry || command.kind == .restore,
+            !application.isTerminated
+        else { throw SiriFailure.unavailable }
+        guard Permissions.isAccessibilityTrusted() else {
+            throw SiriFailure.operation(String(localized: "Enable Mycast Accessibility access before arranging windows."))
+        }
+        guard windowMover.perform(
+            id, target: .external(application), gap: CGFloat(settings.windowGap), cycle: settings.windowCycle)
+        else { throw SiriFailure.noWindow }
+    }
+
     /// The same funnel for a custom size, so the feature switch gates it identically.
     func runCustomWindowSize(id: UUID) {
         guard settings.windowManagementEnabled, let size = customSizes.size(id: id) else { return }

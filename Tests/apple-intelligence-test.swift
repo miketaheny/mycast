@@ -20,7 +20,11 @@ struct AppleIntelligenceTests {
         statusCopyCoversEveryReason()
         deltasFollowCumulativeSnapshots()
         turnsSplitThePromptFromItsHistory()
-        generationErrorsBecomeReadableFailures()
+        if #available(macOS 27.0, *) {
+            modernErrorsBecomeReadableFailures()
+        } else {
+            generationErrorsBecomeReadableFailures()
+        }
         if ProcessInfo.processInfo.environment["TINYCAST_TEST_APPLE_INTELLIGENCE"] == "1" {
             await onDeviceModelAnswers()
         } else {
@@ -112,6 +116,7 @@ struct AppleIntelligenceTests {
         expect(empty.prompt == nil, "a request with no user turn has no prompt")
     }
 
+    @available(macOS, introduced: 26.0, obsoleted: 27.0)
     static func generationErrorsBecomeReadableFailures() {
         let context = LanguageModelSession.GenerationError.Context(
             debugDescription: "internal-detail-42")
@@ -134,6 +139,32 @@ struct AppleIntelligenceTests {
             AppleIntelligenceProvider.providerError(.decodingFailure(context))
                 == .malformedResponse,
             "a decoding failure is the shared malformed-response case")
+    }
+
+    @available(macOS 27.0, *)
+    static func modernErrorsBecomeReadableFailures() {
+        let context = LanguageModelError.contextSizeExceeded(
+            .init(
+                contextSize: 4_096, tokenCount: 8_192, debugDescription: "internal-detail-42"))
+        expect(
+            AppleModelError.providerError(context) as? AIProviderError == .contextWindowExceeded,
+            "context overflow is typed for bounded note chunk retries")
+        let errors: [Error] = [
+            LanguageModelError.guardrailViolation(.init(debugDescription: "internal-detail-42")),
+            PrivateCloudComputeLanguageModel.Error.networkFailure(
+                .init(debugDescription: "internal-detail-42")),
+            PrivateCloudComputeLanguageModel.Error.quotaLimitReached(
+                .init(debugDescription: "internal-detail-42")),
+            PrivateCloudComputeLanguageModel.Error.serviceUnavailable(
+                .init(debugDescription: "internal-detail-42"))
+        ]
+        for error in errors {
+            let mapped = AppleModelError.providerError(error)
+            expect(mapped is AIProviderError, "Apple service failures become app failures")
+            expect(
+                !mapped.localizedDescription.contains("internal-detail-42"),
+                "Debug data never appears in errors")
+        }
     }
 
     static func onDeviceModelAnswers() async {
@@ -173,7 +204,7 @@ struct AppleIntelligenceTests {
         case .instructions(let value): return text(value.segments)
         case .prompt(let value): return text(value.segments)
         case .response(let value): return text(value.segments)
-        case .toolCalls, .toolOutput: return ""
+        case .toolCalls, .toolOutput, .reasoning: return ""
         @unknown default: return ""
         }
     }

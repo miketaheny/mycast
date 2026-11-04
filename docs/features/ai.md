@@ -3,8 +3,9 @@
 Tinycast has one app-wide provider layer for features that need text generation. Chat chooses its
 model from Quick AI's header or the AI Chat composer, and `AIChatCoordinator.provider(for:)`
 builds that chat's route through `AIProviderFactory` to stream an `AIRequest`.
-Chat is the first consumer and [Quick Actions](quick-actions.md) the second; the provider layer
-depends on neither, and Quick Actions carries its own route rather than borrowing this one.
+Chat, [Quick Actions](quick-actions.md), and [recorded notes](notes.md#recorded-notes) consume the
+provider layer independently. Quick Actions carries its own route; recorded notes uses the default
+selection from AI Settings when the user explicitly requests generation.
 
 Chat has two surfaces over one history, as Raycast's does. **Quick AI** is the palette screen: Tab
 from the launcher asks what you typed, and the answer appears in place. **AI Chat** is a window —
@@ -17,7 +18,8 @@ bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
   no `Quick AI` or `AI Chat` command in the launcher, no history database opened or created, no Codex
   helper for chat, no stop for it on Tab's ring, the palette leaves `.ai` and the window closes.
   Installed providers may still remain available for Quick Actions, which has its own switch and route. Turning AI off cancels
-  every streaming reply and drops both transcripts, but touches neither the saved conversations in
+  every streaming reply and drops both chat transcripts. It also cancels recorded-note generation,
+  preserving its saved audio and text, but touches neither the saved conversations in
   `ai-chats.sqlite3` nor a Keychain key. `aiEnabled` is excluded from settings backups like every
   other AI key, so an import can never arm a feature it cannot configure.
 - **Installed model discovery is per-provider.** Settings → AI → Providers keeps Codex, Claude, Grok,
@@ -44,7 +46,7 @@ bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
   `NO_COLOR` and the `TC_MCP_` names that carry MCP secrets to Codex. Names are stored in
   `aiInstalledOverrides` and values in the login Keychain (`KeychainSecretStore.installedAIEnvironment`),
   read only for a tool that has variables.
-- **Every off-device request carries Tinycast's own preamble, and the user's text goes after it.**
+- **Every off-device chat request carries Tinycast's own preamble, and the user's text goes after it.**
   `AIInstructions.compose` builds `AIRequest.instructions`: a fixed preamble that tells the model
   where it is running and what the app can do, then whatever Settings → AI holds. The preamble
   keeps the model a general-purpose assistant — the app facts are reference for when the user asks,
@@ -145,7 +147,7 @@ bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
 - **The on-device route is configured by having a Mac.** `.appleIntelligence` takes no key, opens no
   socket and names no endpoint, so the Keychain, HTTPS and ephemeral-session rules below have nothing
   to bind to — the Settings pane must never grow a credential field for it. It is text-only and
-  offers no web search, no instructions ride ahead of its turns, and history is bounded to
+  offers no web search, no chat instructions ride ahead of its turns, and chat history is bounded to
   `AppleIntelligence.contextBudget` rather than the cloud routes' ~100 KB because the on-device window
   holds a prompt and its reply together. Availability is asked for each time, never cached at launch:
   the model finishes downloading mid-session, and reading it inside a view body leaves SwiftUI
@@ -313,6 +315,28 @@ bottom with the model picker. ⌘J hands a Quick AI conversation to the window.
   on-device model. Every transport funnels through `requestMessages(textBudget:)`, so no route can
   resend every image each turn or let history grow the payload as a chat goes on. The composer refuses a picture
   past the budget and says so, rather than letting send time drop it silently.
+
+## Recorded-note generation
+
+`NoteGenerationService` is a text-only consumer of `AIProviderFactory`. **Generate AI Notes** requires
+Notes and AI to be enabled, snapshots the default model selection, and builds the route with
+`.permissiveContentTransformations`. Availability and disabled-route checks remain the factory's;
+failure never redirects an on-device selection to a remote provider. Changing the route or its
+configuration, or turning AI off, cancels an in-flight generation before it can publish new notes.
+
+The request contains the saved transcript and, only when selected, a snapshot of the open Markdown
+draft. It carries task-specific grounding instructions rather than the chat preamble or chat history.
+Those instructions also go to Apple Intelligence, as they do for content transformations. No audio
+attachment, conversation ID, web search or tool list is supplied, and unexpected tool/search events
+fail the stream. A remote provider can see this text under its existing configured route; Apple
+Intelligence processes it on device.
+
+The service extracts evidence from bounded text excerpts, reduces it if needed, then requests the final
+Markdown summary and explicit action items. Responses must complete normally; partial streamed text
+is not committed. The recording retains its previous completed result on cancellation or failure.
+Input limits, request limits, progress semantics, provenance, storage and verification belong to
+[Notes](notes.md#capture-transcription-and-generation). Recorded-note generation does not create an
+AI chat or enroll it in chat retention.
 
 ## Connections and routing
 

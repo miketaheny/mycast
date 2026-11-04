@@ -19,8 +19,24 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { panel?.isVisible ?? false }
 
+    func recordingsVisibilityChanged() {
+        guard let panel,
+            let visibleFrame = (panel.screen ?? NSScreen.main)?.visibleFrame
+        else { scheduleFit(); return }
+        panel.contentMinSize = CGSize(
+            width: Theme.Size.noteWindow.width,
+            height: coordinator.showsRecordings
+                ? min(Theme.Size.noteRecordingsHeight, visibleFrame.height) : Theme.Size.noteWindow.height)
+        guard coordinator.showsRecordings else { scheduleFit(); return }
+        let frame = NoteWindowPlacement.fitting(
+            panel.frame, toHeight: Theme.Size.noteRecordingsHeight,
+            within: Theme.Size.noteWindow.height...Theme.Size.noteWindowMaxHeight, in: visibleFrame)
+        panel.setFrame(frame, display: true)
+    }
+
     func show(focusEditor: Bool) {
         let panel = ensurePanel()
+        recordingsVisibilityChanged()
         if !panel.isVisible { captureFocusTarget() }
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.makeKeyAndOrderFront(nil)
@@ -101,7 +117,7 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         NSSize(
             width: max(frameSize.width, Theme.Size.noteWindow.width),
-            height: max(frameSize.height, Theme.Size.noteWindow.height))
+            height: max(frameSize.height, sender.contentMinSize.height))
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -153,6 +169,7 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
     }
 
     private func fitToEditor() {
+        guard !coordinator.showsRecordings else { return }
         guard let panel, panel.isVisible, !panel.inLiveResize,
             let editor, let clipView = editor.enclosingScrollView?.contentView,
             let visibleFrame = (panel.screen ?? NSScreen.main)?.visibleFrame
@@ -169,7 +186,7 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
 
     private func ensurePanel() -> NotesPanel {
         if let panel { return panel }
-        let root = NotesView().environment(coordinator).motionScope()
+        let root = NotesView().environment(coordinator).environment(coordinator.siri).motionScope()
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
         let panel = NotesPanel(

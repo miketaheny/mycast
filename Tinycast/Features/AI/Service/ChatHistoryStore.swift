@@ -80,6 +80,10 @@ final class ChatHistoryStore {
           context_window INTEGER,
           cost_usd REAL
         );
+        CREATE TABLE IF NOT EXISTS message_routes(
+          message_id TEXT PRIMARY KEY NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+          model TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS message_thinking(
           message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
           position INTEGER NOT NULL,
@@ -642,7 +646,15 @@ final class ChatHistoryStore {
             }
             if let cost = usage.costUSD { sqlite3_bind_double(statement, 8, cost) }
         }
-        return sqlite3_step(statement) == SQLITE_DONE
+        guard sqlite3_step(statement) == SQLITE_DONE else { return false }
+        guard let model = message.usage?.resolvedModel else { return true }
+        guard let data = try? JSONEncoder().encode(model), let json = String(data: data, encoding: .utf8),
+            let route = prepare("INSERT INTO message_routes(message_id, model) VALUES(?, ?);", in: database)
+        else { return false }
+        defer { sqlite3_finalize(route) }
+        bind(message.id.uuidString, to: route, at: 1)
+        bind(json, to: route, at: 2)
+        return sqlite3_step(route) == SQLITE_DONE
     }
 
     /// A row with no usage column set is a scope alone: the reply reported nothing.
@@ -651,8 +663,9 @@ final class ChatHistoryStore {
     ) -> [UUID: (toolScope: String?, usage: AIUsage?)] {
         let sql = """
             SELECT x.message_id, x.tool_scope, x.input_tokens, x.output_tokens, x.cached_tokens,
-              x.reasoning_tokens, x.context_window, x.cost_usd
+              x.reasoning_tokens, x.context_window, x.cost_usd, r.model
             FROM message_details x JOIN messages m ON m.id = x.message_id
+            LEFT JOIN message_routes r ON r.message_id = x.message_id
             WHERE m.conversation_id = ?;
             """
         guard let statement = prepare(sql, in: database) else { return [:] }
@@ -665,8 +678,12 @@ final class ChatHistoryStore {
         var meta: [UUID: (toolScope: String?, usage: AIUsage?)] = [:]
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let messageID = UUID(uuidString: text(statement, 0)) else { continue }
+            let resolved = optionalText(statement, 8).flatMap {
+                try? JSONDecoder().decode(AppleAIResolvedRoute.self, from: Data($0.utf8))
+            }
             let usage = AIUsage(
-                inputTokens: count(2), outputTokens: count(3), cachedInputTokens: count(4),
+                resolvedModel: resolved, inputTokens: count(2), outputTokens: count(3),
+                cachedInputTokens: count(4),
                 reasoningTokens: count(5), contextWindow: count(6),
                 costUSD: sqlite3_column_type(statement, 7) == SQLITE_NULL
                     ? nil : sqlite3_column_double(statement, 7))

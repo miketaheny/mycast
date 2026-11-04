@@ -11,6 +11,8 @@ struct QuickActionResultView: View {
     let onRetranslate: (Locale.Language) -> Void
     let onOpenLanguageSettings: () -> Void
     let onHeight: (CGFloat) -> Void
+    var onRetry: (() -> Void)?
+    var onUseOnDevice: (() -> Void)?
 
     @State private var contentHeight: CGFloat = 0
     @State private var headerHeight: CGFloat = 0
@@ -91,8 +93,13 @@ struct QuickActionResultView: View {
             HStack(spacing: metrics.spacing.sm) {
                 SymbolImage(name: state.action.symbol, size: metrics.size.quickActionHeaderIcon)
                     .foregroundStyle(Theme.Colors.textSecondary)
-                Text(state.action.title)
-                    .font(metrics.typography.panelTitle)
+                VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+                    Text(state.action.title).font(metrics.typography.panelTitle)
+                    if let route = state.resolvedModel {
+                        Text(route.appleRouteTitle).font(metrics.typography.rowTrailing)
+                            .foregroundStyle(Theme.Colors.textTertiary)
+                    }
+                }
                 Spacer(minLength: metrics.spacing.md)
             }
             .windowDraggable(true)
@@ -115,9 +122,17 @@ struct QuickActionResultView: View {
         case .running, .finished:
             output
         case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle")
-                .font(metrics.typography.rowTitle)
-                .foregroundStyle(Theme.Colors.textSecondary)
+            VStack(alignment: .leading, spacing: metrics.spacing.md) {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(metrics.typography.rowTitle)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                if state.requestedModel?.isAppleRoute == true, state.requestedModel?.isOnDevice == false {
+                    HStack {
+                        if let onRetry { Button("Retry PCC", action: onRetry) }
+                        if let onUseOnDevice { Button("Use On This Mac", action: onUseOnDevice) }
+                    }
+                }
+            }
         case .needsLanguageDownload:
             downloadPrompt
         }

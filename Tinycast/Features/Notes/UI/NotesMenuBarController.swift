@@ -5,6 +5,8 @@ final class NotesMenuBarController: NSObject {
     private unowned let coordinator: NotesCoordinator
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
+    private let stopRecordingItem = NSMenuItem(
+        title: String(localized: "Stop Recording"), action: #selector(stopRecording), keyEquivalent: "")
 
     init(coordinator: NotesCoordinator) {
         self.coordinator = coordinator
@@ -12,10 +14,10 @@ final class NotesMenuBarController: NSObject {
         status.autosaveName = "Notes"
         menu.addItem(item(.createNote, action: #selector(createNote)))
         menu.addItem(item(.searchNotes, action: #selector(searchNotes)))
+        stopRecordingItem.target = self
+        menu.addItem(stopRecordingItem)
         guard let button = status.button else { return }
-        button.image = NSImage(
-            systemSymbolName: CommandID.showNotes.sfSymbol,
-            accessibilityDescription: String(localized: "Notes"))
+        refresh()
         button.target = self
         button.action = #selector(click)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -24,6 +26,19 @@ final class NotesMenuBarController: NSObject {
     func remove() {
         menu.cancelTracking()
         NSStatusBar.system.removeStatusItem(status)
+    }
+
+    func refresh() {
+        let recording = coordinator.recordings.isRecording
+        status.button?.image = NSImage(
+            systemSymbolName: recording ? "record.circle" : CommandID.showNotes.sfSymbol,
+            accessibilityDescription: recording ? String(localized: "Recording") : String(localized: "Notes"))
+        stopRecordingItem.isHidden = !recording
+        stopRecordingItem.isEnabled = !coordinator.recordings.isBusy
+    }
+
+    @objc private func stopRecording() {
+        coordinator.recordings.stopRecording()
     }
 
     private func item(_ command: CommandID, action: Selector) -> NSMenuItem {

@@ -66,6 +66,30 @@ final class NotesStore {
         return await reload()
     }
 
+    func readOnlyDocuments() async throws -> [(NoteSummary, NoteDocument)] {
+        let repository = repository
+        let revision = sourceRevision
+        let draftID = activeID
+        let draftSource = source
+        let worker = Task.detached(priority: .utility) {
+            try repository.listExisting().map { summary in
+                try Task.checkCancellation()
+                let document = summary.id == draftID
+                    ? NoteDocument(id: summary.id, source: draftSource)
+                    : try repository.load(summary.id)
+                return (summary, document)
+            }
+        }
+        let result = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        guard repository.notesDirectory == notesDirectory,
+            revision == sourceRevision, draftID == activeID
+        else { throw CancellationError() }
+        return result
+    }
+
     /// Moves to another folder once the open draft is saved where it was, then the new one lists.
     func relocate(to repository: NotesRepository) async {
         pendingRelocation = nil
@@ -137,6 +161,35 @@ final class NotesStore {
         }
         switch result {
         case .success(let payload):
+            apply(payload.0, summaries: payload.1)
+            return true
+        case .failure(let failure):
+            publish(.operation(failure))
+            return false
+        }
+    }
+
+    func create(
+        title: String, source: String, permitsApply: @MainActor () -> Bool
+    ) async -> Bool {
+        guard await flush(), permitsApply(), !Task.isCancelled else { return false }
+        let repository = repository
+        let selectedID = activeID
+        let revision = sourceRevision
+        let epoch = editorEpoch
+        let result = await detached {
+            let document = try repository.create(title: title, source: source)
+            return (document, try repository.list())
+        } recover: {
+            repository.notesDirectory
+        }
+        switch result {
+        case .success(let payload):
+            guard repository.notesDirectory == notesDirectory else { return false }
+            summaries = payload.1
+            guard permitsApply(), !Task.isCancelled, selectedID == activeID,
+                revision == sourceRevision, epoch == editorEpoch, !isDirty
+            else { return false }
             apply(payload.0, summaries: payload.1)
             return true
         case .failure(let failure):

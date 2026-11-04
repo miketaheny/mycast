@@ -130,6 +130,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `clipboard-text-test` | Apple Vision/PDF extraction, scheduling, retry backoff and recovery |
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
 | `clipboard-test` | `Clipboard/Model/ClipboardStore.swift`, `ClipboardFilter.swift`, `ClipboardFileKind.swift`, the colour trio |
+| `saved-clips-test` | `Clips/Model/` and `Clips/Service/` — URL classification, tags/search/order, durable attachment copies, duplicate/stale-write rejection, recoverable Trash and corrupt-library preservation |
 | `clipboard-coordinator-test` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects |
 | `clipboard-thumbnail-test` | `Platform/Images/ImageThumbnail.swift` copies against the real store — a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper |
 | `pasteboard-test` | `Clipboard/Service/ClipboardManager.swift` capture and `Paster.write` — what a Finder copy reads as, and what a file or image entry writes back |
@@ -171,7 +172,11 @@ If a change touches anything in the right column, the harness on the left is man
 | `quicklink-coordinator-test` | Opening and requested arguments, launcher editing, current enabled-state preservation, deletion during editing and feature gates; no platform effects or on-screen focus checks |
 | `apple-shortcut-test` | all of `AppleShortcuts/Model/` — the `shortcuts list` parser and entry ids |
 | `snippets-test` | all of `Snippets/Model/` and `Snippets/Service/`, plus editor drafts, placeholder selection and `Platform/HealthTicker.swift` |
-| `notes-test` | all of `Notes/Model/` and `Notes/Service/`, including the Markdown parser, edit plans and reveal policy, plus the real fuzzy matcher and signposts |
+| `notes-test` | `Notes/Model/`, `NotesRepository`, and `NotesStore`: Markdown parsing/edit plans/reveal, the real fuzzy matcher, and generated-note creation with draft, cancellation and destination preservation |
+| `note-recording-test` | `NoteRecording`, `NoteRecordingRepository`: manifest round trips, input provenance, interrupted states, metadata listing, path/symlink validation, identity collisions and private Trash |
+| `note-recording-coordinator-test` | Shipped recording coordinator with fixture capture/model/provider boundaries: canceled startup, protected finalization, partial audio, re-transcription failure, cancellation, provenance and stale detail loads |
+| `note-audio-test` | `NoteAudioReader`, `NoteAudioCapture`: synthetic long stereo conversion, bounded reads/seek, tails, cancellation, corrupt files, overwrite protection and open-CAF readability; no live microphone |
+| `note-generation-test` | `NoteGenerationPolicy`, `NoteGenerationService` with fixture providers: complete UTF-8 chunks, source/request/response limits, reduction, grounding, refused tool events, failed streams and cancellation |
 | `notes-editor-test` | the Notes editor, rendered and literal, with real TextKit 2 and AppKit editing objects: styling, reveal, layout fragments, keys, chords, checkboxes and links |
 | `raycast-test` | `Backup/Service/RaycastDecoder.swift`, `Scrypt.swift`, `Platform/Compression/Zlib.swift`, `Clipboard/Model/RaycastClipboardImport.swift` and import-time clipboard retention |
 | `symbols-test` | `Extensions/Service/SymbolCatalog.swift`, against this machine's CoreGlyphs |
@@ -622,6 +627,30 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - Pin, duplicate, delete and Open with Default all behave; import and export round-trip
 - Display order is pinned first by pin time, then by name
 
+### Saved Clips
+
+- Open **New Clip** before ever opening Search Clips. Save a multiline text draft with ⌘↵, reopen
+  Search Clips and find it by a word in the body. Repeat after relaunch to check persistence
+- Copy a link, text, one image and one file in turn; **Save Clipboard as Clip** opens the matching
+  draft and does not save until requested. Protected clipboard content and multiple files show an error
+- Attach a file from the editor's chooser, then return to the same draft. Save, move the source file
+  elsewhere and confirm the saved copy still opens. Do not use personal files as destructive fixtures
+- Edit the title, tags, notes and collection; find the item through each field, including mixed-case
+  and accented searches. Favorite it and check the header's Favorites and collection filters
+- Use ↑/↓, Return, ⌘↵, ⌘E, ⌘., ⌃X, ⌘N and ⌘P from the list and their menu equivalents. Closing
+  the menu returns focus to search. Return in editor text areas inserts a line; ⌘↵ saves
+- Move a clip to Trash, verify it disappears from active search, then restore it from Trash with Return.
+  Its content, attachment and metadata survive. Duplicate captures in active clips and Trash show an
+  error without changing the saved metadata
+- Cancel a draft and close the palette during a load/save; no completed operation navigates a later
+  screen or updates a different editor. Reported save failures retain the user's draft
+- Clear Clipboard History and verify saved clips remain. Confirm opening Search Clips alone never
+  captures clipboard changes or modifies its contents
+- Check both appearances and Interface Size settings over a bright desktop; the list, preview,
+  empty/error states, filter menu and editor use the existing palette geometry and keyboard behavior
+- Confirm the launcher → AI → clipboard Tab ring and compact-bar shortcuts remain unchanged, and
+  all three clip commands use the normal command visibility/favorites/hotkey controls
+
 ### Apple Shortcuts
 
 - Off out of the box: the pane lists nothing and no shortcut reaches the launcher
@@ -780,6 +809,53 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - Quitting inside the debounce window saves the last edit
 - Over a light desktop, the corner matches the palette's, the shadow follows it, and no dark edge shows
   around the glass controls
+
+### Recorded notes
+
+The automated cases above use isolated files and fixture providers. They do not establish live
+microphone capture, real model quality, visual acceptance, abrupt-termination recovery, or manual
+backup restoration. Verify these journeys in the Debug channel before accepting the feature:
+
+- From Notes, open the title-bar waveform with the global Dictation switch off. The same panel shows
+  the recording library at its 480pt target height without starting capture or prompting for access.
+  Back/Escape returns detail → library → editor, and the editor resumes fitting its content.
+- New Recording alone asks for microphone permission. Exercise grant, denial and later revocation;
+  test the selected microphone and its removal. Confirm no system-audio stream is captured.
+- Record beyond five minutes. Stop and play the retained CAF; test pause, seek and completion. Inspect
+  process memory during a long recording and across a library with many large transcripts.
+- Hide Notes while recording. The menu-bar recording glyph remains visible even with Show in Menu Bar
+  off; its Stop Recording action finalizes the audio, then the item follows the preference again.
+  Returning to the editor or hiding the panel stops playback without stopping capture.
+- Stop/import with the selected local model installed and idle: transcription starts automatically.
+  With it absent, audio stays saved and Dictation Settings is reachable; install a model and retry.
+  With the shared helper busy, verify explicit retry and no lost recording.
+- Import a supported mono and stereo file; confirm the source is unchanged, normalized playback works,
+  and transcription covers the beginning, middle and end. Listen around each 60-second boundary for
+  omitted or repeated words. Unsupported or damaged audio must report a failure.
+- Cancel import, transcription and generation, including a later transcription chunk failure. The
+  original recording and previous complete transcript/summary stay available. Finalization exposes
+  no Cancel button and disable/quit waits for it instead of leaving an active microphone.
+- Generate AI Notes on Apple Intelligence and a deliberately chosen remote route. The route label opens
+  AI Settings. Include the open note only when checked; verify its exact snapshot and the transcript
+  support the generated decisions/action items. Audio must never enter the provider request.
+- Disable AI or change its route during generation. The late response cannot replace the saved
+  summary. Oversized source, incomplete streams and a provider refusal remain explicit failures.
+- Re-transcribe successfully to different text: the old summary remains reviewable as Previous version,
+  and Open as Note omits it. Generate again to associate a new summary with the current transcript.
+- Open as Note while an existing Markdown draft is dirty, then repeat with a title collision. Both
+  originals remain unchanged; new files use unique names. Switching/editing during export must not
+  replace the destination's newer draft. Exported Markdown remains editable independently of audio.
+- Search the recording library by title, select large records in succession, and verify selected
+  content loads correctly without accumulating every transcript in memory.
+- Relaunch with interrupted recording/transcription/generation states. Completed text and retained
+  audio remain available with a retry message; no recording or remote generation restarts by itself.
+  Separately exercise abrupt termination on disposable fixture audio; normal-stop tests are insufficient.
+- Trash a recording through its confirmation and restore its whole UUID bundle from Trash. Deleting
+  an exported Markdown note must leave the recording untouched, and the reverse must also hold.
+- With the Debug app stopped, back up and restore a private complete `NoteRecordings` fixture directory,
+  then verify playback, transcript and summary. `.tinycast` export/import carries Markdown Notes only.
+- Check Light, Dark, minimum-width layout, keyboard access and VoiceOver labels for recording status,
+  playback, the settings links, errors, tabs and the menu-bar stop action.
 
 ### Snippets
 

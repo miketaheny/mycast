@@ -79,6 +79,33 @@ final class QuicklinkCoordinator {
         open(makeAttempt(quicklink, values: values, forcingDefaultApp: forcingDefaultApp))
     }
 
+    func openQuicklink(
+        id: UUID, explicitValues: [String: String], permits: @MainActor () -> Bool
+    ) async throws {
+        guard permits(), let quicklink = openableQuicklink(id: id) else { throw SiriFailure.disabled }
+        guard !SnippetTemplateEngine.readsAmbientInput(quicklink.link) else { throw SiriFailure.ambientInput }
+        let arguments = SnippetTemplateEngine.declaredArguments(in: quicklink.link)
+        guard Set(explicitValues.keys).isSubset(of: Set(arguments.map(\.name))),
+            arguments.allSatisfy({ argument in
+                guard let value = explicitValues[argument.name], !argument.options.isEmpty else { return true }
+                return argument.options.contains(value)
+            })
+        else { throw SiriFailure.invalidArguments }
+        let context = SnippetTemplateEngine.ExpansionContext(
+            clipboardHistory: [], selection: "", now: Date(), calendar: .current,
+            locale: .current, timeZone: .current)
+        let expanded = SnippetTemplateEngine.expand(
+            text: quicklink.link, context: context, userArguments: explicitValues,
+            encoding: QuicklinkDestination.usesURLEncoding(quicklink.link) ? .percentEncoding : .none)
+        guard expanded.missingArguments.isEmpty else { throw SiriFailure.invalidArguments }
+        try Task.checkCancellation()
+        guard permits(), openableQuicklink(id: id) == quicklink else { throw SiriFailure.staleReference }
+        if windowController.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
+        try await QuicklinkLauncher.open(
+            expanded.text, openWithBundleID: quicklink.openWithBundleID,
+            inNewWindow: settings.quicklinkOpensNewWindow)
+    }
+
     /// The only entry that seeds an argument from the selection.
     func openQuicklinkFromHotKey(id: UUID) {
         guard let quicklink = openableQuicklink(id: id) else { return }

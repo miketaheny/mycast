@@ -178,6 +178,8 @@ run calc-test              Tinycast/Features/Calculator/Model/*.swift
 run index calc-performance Tinycast/Features/Calculator/Model/*.swift
 run calendar-test          Tinycast/Features/Calendar/Model/*.swift \
                            Tinycast/Features/Calendar/UI/EventEditorSession.swift
+run saved-clips-test        Tinycast/Features/Clips/Model/*.swift \
+                           Tinycast/Features/Clips/Service/*.swift
 run clipboard-test         Tinycast/Features/Clipboard/Model/ClipboardStore.swift \
                            Tinycast/Platform/Images/ImageDerivative.swift \
                            Tinycast/Features/Clipboard/Model/ClipboardFilter.swift \
@@ -557,7 +559,25 @@ run slow snippets-test     Tinycast/Platform/NotificationToken.swift \
 run notes-test             Tinycast/Platform/Signposts.swift \
                            $L/SearchRelevance.swift \
                            Tinycast/Features/Notes/Model/*.swift \
-                           Tinycast/Features/Notes/Service/*.swift
+                           Tinycast/Features/Notes/Service/NotesRepository.swift \
+                           Tinycast/Features/Notes/Service/NotesStore.swift
+run note-recording-test    Tinycast/Features/Notes/Model/NoteRecording.swift \
+                           Tinycast/Features/Notes/Service/NoteRecordingRepository.swift
+run note-recording-coordinator-test Tinycast/Features/Notes/Model/NoteRecording.swift \
+                           Tinycast/Features/Notes/Model/NoteGenerationPolicy.swift \
+                           Tinycast/Features/Notes/Service/NoteRecordingRepository.swift \
+                           Tinycast/Features/Notes/UI/NoteRecordingCoordinator.swift
+run note-audio-test        Tinycast/Platform/NotificationToken.swift \
+                           Tinycast/Features/Notes/Service/NoteAudioCapture.swift \
+                           Tinycast/Features/Notes/Service/NoteAudioReader.swift
+run note-generation-test   Tinycast/Features/Notes/Model/NoteGenerationPolicy.swift \
+                           Tinycast/Features/Notes/Service/NoteGenerationService.swift \
+                           Tinycast/Features/AI/Service/AIProvider.swift \
+                           Tinycast/Features/AI/Model/AIConnection.swift \
+                           Tinycast/Features/AI/Model/AppleIntelligence.swift \
+                           Tinycast/Features/AI/Model/AIRequest.swift \
+                           Tinycast/Features/AI/Model/AITool.swift \
+                           Tinycast/Features/AI/Model/JSONValue.swift
 run notes-editor-test      Tinycast/Platform/Signposts.swift \
                            Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Theme.swift \
@@ -848,7 +868,16 @@ run quick-action-test      Tinycast/Features/Settings/AppSettingsKey.swift \
 run apple-intelligence-test Tinycast/Features/Settings/AppSettingsKey.swift \
                            Tinycast/Features/AI/Model/*.swift \
                            Tinycast/Features/AI/Service/AIProvider.swift \
-                           Tinycast/Features/AI/Service/AppleIntelligenceProvider.swift
+                           Tinycast/Features/AI/Service/AppleIntelligenceProvider.swift \
+                           Tinycast/Features/AI/Service/AppleModelError.swift
+run apple-routing-test     Tinycast/Features/Settings/AppSettingsKey.swift \
+                           Tinycast/Features/AI/Model/*.swift \
+                           Tinycast/Features/AI/Settings/AISettingsStore.swift
+run siri-test              Tinycast/Features/Siri/Model/SiriRecord.swift \
+                           Tinycast/Features/Siri/Settings/SiriSettingsStore.swift \
+                           Tinycast/Features/Siri/Service/SiriCoordinator.swift \
+                           Tinycast/Features/Siri/Service/SiriSearchIndex.swift \
+                           Tinycast/Features/Siri/Service/SiriEntities.swift
 run mcp-oauth-test         Tinycast/Platform/ExecutableLocator.swift \
                            Tinycast/Platform/ProcessExit.swift \
                            Tinycast/Platform/KeychainSecretStore.swift \

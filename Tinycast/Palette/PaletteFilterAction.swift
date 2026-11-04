@@ -5,6 +5,7 @@ enum PaletteFilterAction: Equatable {
     /// A running command's `searchBarAccessory` dropdown.
     case extensionAccessory
     case clipboardFilter
+    case clipsFilter
     case fileSearchFilter
     case emojiCategory
     case aiModel
@@ -19,6 +20,7 @@ enum PaletteFilterAction: Equatable {
         switch mode {
         case .extensionCommand: return commandHasAccessory ? .extensionAccessory : .ignored
         case .clipboard: return .clipboardFilter
+        case .clips: return .clipsFilter
         case .fileSearch: return .fileSearchFilter
         case .emoji: return .emojiCategory
         case .ai: return .aiModel

@@ -30,6 +30,9 @@ struct PaletteFilterTests {
             resolve(mode: .clipboard), .clipboardFilter,
             "the clipboard's type filter is what ⌘P has always opened")
         expect(
+            resolve(mode: .clips), .clipsFilter,
+            "saved clips expose their own library filter without changing clipboard filtering")
+        expect(
             resolve(mode: .fileSearch), .fileSearchFilter,
             "file search has a header filter of its own")
         expect(

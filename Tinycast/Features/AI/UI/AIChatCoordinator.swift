@@ -254,7 +254,7 @@ final class AIChatCoordinator {
             let provider = try? AIProviderFactory.make(
                 selection: selection, settings: core.aiSettings,
                 subscription: core.chatGPTSubscription, installedAI: core.installedAI,
-                toolServers: servers)
+                toolServers: servers, workload: .textTransformation)
         else { return nil }
         let request = AIRequest(
             instructions: ChatTitle.instructions,
@@ -387,6 +387,12 @@ final class AIChatCoordinator {
             .flatMap { core.mcpCoordinator.server(slug: $0) }
     }
 
+    func useOnDevice(in chat: AIChatState) {
+        guard !chat.isStreaming else { return }
+        chat.setModel(.appleIntelligence)
+        regenerate(in: chat)
+    }
+
     func stopResponse(in chat: AIChatState) {
         chat.cancel()
     }
@@ -399,7 +405,7 @@ final class AIChatCoordinator {
     /// What the chat's model can take; the composer offers only what applies.
     func capabilities(for chat: AIChatState) -> AIModelCapabilities {
         switch model(for: chat) {
-        case .appleIntelligence?: return .appleIntelligence
+        case .appleIntelligence?, .appleAutomatic?, .privateCloudCompute?: return .appleIntelligence
         case .codex?: return .codex
         case .claude?: return .claudeCommand
         case .openCode(let model, _)?:
@@ -579,7 +585,7 @@ final class AIChatCoordinator {
     /// A route removed in Settings falls back to the default rather than failing the chat.
     private func isReachable(_ selection: AIModelSelection) -> Bool {
         switch selection {
-        case .appleIntelligence:
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute:
             return true
         case .api(let connection, let model, _):
             return core.aiSettings.connection(id: connection)?.models.contains(model) == true
@@ -614,7 +620,9 @@ final class AIChatCoordinator {
     /// Shortened here, not by layout: a flexible label would take the row from the search field.
     func modelTitle(of selected: AIModelSelection?, among options: [AIModelOption]) -> String {
         guard let selected else { return String(localized: "Choose Model") }
-        let title = options.first { $0.matches(selected) }?.title ?? selected.model
+        let title =
+            options.first { $0.matches(selected) }?.title
+            ?? (selected.isAppleRoute ? selected.appleRouteTitle : selected.model)
         guard title.count > Self.maxModelTitleLength else { return title }
         let keep = Self.maxModelTitleLength / 2
         return "\(title.prefix(keep))…\(title.suffix(keep))"
@@ -629,7 +637,8 @@ final class AIChatCoordinator {
     /// From the selection, not the loaded list: the list arrives after the picker first paints.
     func modelIcon(of selected: AIModelSelection?) -> PopoverMenuIcon {
         switch selected {
-        case .appleIntelligence?: return AIModelOption.appleIntelligenceIcon
+        case .appleIntelligence?, .appleAutomatic?, .privateCloudCompute?:
+            return AIModelOption.appleIntelligenceIcon
         case .codex?: return .asset(AIBrand.openAI.assetName)
         case .claude?: return .asset(AIBrand.claude.assetName)
         case .grok?: return .asset(AIBrand.grok.assetName)

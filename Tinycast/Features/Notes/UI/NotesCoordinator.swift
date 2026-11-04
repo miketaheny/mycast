@@ -40,6 +40,7 @@ final class NotesCoordinator {
     @ObservationIgnored var headingButtonFrame: CGRect = .zero
     private var switcherRename = NoteSwitcherRenameState()
     private var presentationGeneration = 0
+    private(set) var showsRecordings = false
 
     @ObservationIgnored private let saveFormattingBarExpanded: @Sendable (Bool) -> Void
 
@@ -79,7 +80,84 @@ final class NotesCoordinator {
             set: { [weak self] in self?.store.updateSearchQuery($0) })
     }
 
-    var activeTitle: String { store.activeTitle }
+    var activeTitle: String { showsRecordings ? String(localized: "Recordings") : store.activeTitle }
+    var recordings: NoteRecordingCoordinator { core.noteRecordings }
+    var siri: SiriCoordinator { core.siri }
+    var siriRecord: SiriRecord? {
+        guard let id = store.activeID, let identifier = try? core.siriContent.noteIdentifier(id) else { return nil }
+        return SiriRecord(id: identifier, kind: .note, title: store.activeTitle, text: store.source)
+    }
+
+    func openNote(_ id: NoteID, permitsApply: @MainActor () -> Bool) async -> Bool {
+        guard settings.notesEnabled, permitsApply(), operationTask == nil else { return false }
+        let generation = presentationGeneration
+        let selected = await store.select(id) {
+            settings.notesEnabled && permitsApply() && generation == presentationGeneration
+        }
+        guard selected, settings.notesEnabled, permitsApply(), !Task.isCancelled,
+            generation == presentationGeneration
+        else { return false }
+        showsRecordings = false
+        recordings.playback.stop()
+        closeSwitcher(focusEditor: false)
+        windowController.show(focusEditor: true)
+        return true
+    }
+
+    func createNote(
+        title: String, text: String, permitsApply: @MainActor () -> Bool
+    ) async -> NoteID? {
+        guard settings.notesEnabled, permitsApply(), operationTask == nil else { return nil }
+        let generation = presentationGeneration
+        let created = await store.create(title: title, source: text) {
+            settings.notesEnabled && permitsApply() && generation == presentationGeneration
+        }
+        guard created, settings.notesEnabled, permitsApply(), !Task.isCancelled,
+            generation == presentationGeneration
+        else { return nil }
+        showsRecordings = false
+        recordings.playback.stop()
+        closeSwitcher(focusEditor: false)
+        windowController.show(focusEditor: true)
+        return store.activeID
+    }
+
+    func showRecording(_ id: UUID) async throws {
+        guard settings.notesEnabled else { throw CancellationError() }
+        try await recordings.openRecording(id)
+        try Task.checkCancellation()
+        guard settings.notesEnabled else { throw CancellationError() }
+        showsRecordings = true
+        closeSwitcher(focusEditor: false)
+        windowController.show(focusEditor: false)
+        windowController.recordingsVisibilityChanged()
+    }
+
+    func toggleRecordings() {
+        closeHeadingMenu()
+        closeSwitcher(focusEditor: false)
+        showsRecordings.toggle()
+        if showsRecordings { recordings.load() } else { recordings.playback.stop() }
+        windowController.recordingsVisibilityChanged()
+    }
+
+    func openGeneratedNote(title: String, source: String) {
+        guard settings.notesEnabled else { return }
+        runOperation { [weak self] generation in
+            guard let self else { return }
+            let created = await store.create(title: title, source: source) { [weak self] in
+                guard let self else { return false }
+                return settings.notesEnabled && generation == presentationGeneration
+            }
+            guard created, settings.notesEnabled, !Task.isCancelled,
+                generation == presentationGeneration
+            else { return }
+            showsRecordings = false
+            recordings.playback.stop()
+            closeSwitcher(focusEditor: false)
+            windowController.show(focusEditor: true)
+        }
+    }
     var rendersMarkdown: Bool { settings.notesRendersMarkdown }
     var showsFormattingBar: Bool { settings.notesRendersMarkdown && settings.notesShowsFormattingBar }
     var isSearching: Bool { store.isSearching }
@@ -101,6 +179,7 @@ final class NotesCoordinator {
         appIndex.setCommandsVisible([.showNotes, .createNote, .searchNotes], settings.notesEnabled)
         applyMenuBarItem()
         guard !settings.notesEnabled else { return }
+        showsRecordings = false
         presentationGeneration &+= 1
         pendingPresentation = nil
         loadTask?.cancel()
@@ -111,6 +190,7 @@ final class NotesCoordinator {
         windowController.hide(restoreFocus: false)
         Task { [weak self] in
             guard let self else { return }
+            await recordings.stop()
             _ = await store.flush()
             guard generation == enablementGeneration, !settings.notesEnabled else { return }
             store.stop()
@@ -118,14 +198,18 @@ final class NotesCoordinator {
     }
 
     func applyMenuBarItem() {
-        let shows = settings.notesEnabled && settings.notesShowsInMenuBar
-        guard shows != (menuBarController != nil) else { return }
+        let shows = settings.notesEnabled && (settings.notesShowsInMenuBar || recordings.isRecording)
+        guard shows != (menuBarController != nil) else {
+            menuBarController?.refresh()
+            return
+        }
         menuBarController?.remove()
         menuBarController = shows ? NotesMenuBarController(coordinator: self) : nil
     }
 
     /// Quit waits on this so the 300 ms autosave debounce cannot swallow the last edit.
     func prepareForTermination() async {
+        await recordings.stop()
         await store.flush()
     }
 
@@ -138,10 +222,14 @@ final class NotesCoordinator {
     }
 
     func createNote() {
+        recordings.playback.stop()
+        showsRecordings = false
         request(.create)
     }
 
     func searchNotes() {
+        recordings.playback.stop()
+        showsRecordings = false
         request(.search)
     }
 
@@ -169,6 +257,7 @@ final class NotesCoordinator {
     }
 
     func hide() {
+        recordings.playback.stop()
         closeHeadingMenu()
         presentationGeneration &+= 1
         pendingPresentation = nil
@@ -182,6 +271,12 @@ final class NotesCoordinator {
             closeHeadingMenu()
         } else if isSwitcherPresented {
             closeSwitcher()
+        } else if showsRecordings {
+            if recordings.selectedID != nil {
+                recordings.select(nil)
+            } else {
+                toggleRecordings()
+            }
         } else {
             hide()
         }

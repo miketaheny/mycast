@@ -165,6 +165,8 @@ struct AIModelCapabilities: Equatable, Sendable {
 
 enum AIModelSource: Codable, Equatable, Hashable, Sendable {
     case appleIntelligence
+    case appleAutomatic
+    case privateCloudCompute
     case codex
     case claude
     case grok
@@ -178,6 +180,8 @@ extension AIModelSource {
     var storageKey: String {
         switch self {
         case .appleIntelligence: return "appleIntelligence"
+        case .appleAutomatic: return "appleAutomatic"
+        case .privateCloudCompute: return "privateCloudCompute"
         case .codex: return "codex"
         case .claude: return "claude"
         case .grok: return "grok"
@@ -190,6 +194,8 @@ extension AIModelSource {
 
 enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
     case appleIntelligence
+    case appleAutomatic
+    case privateCloudCompute
     case codex(model: String, effort: String?)
     case claude(model: String, effort: String?)
     case grok(model: String, effort: String?)
@@ -201,13 +207,16 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
     var runsItsOwnTools: Bool {
         switch self {
         case .codex, .claude: return true
-        case .appleIntelligence, .grok, .openCode, .cursor, .api: return false
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute, .grok, .openCode, .cursor, .api:
+            return false
         }
     }
 
     var source: AIModelSource {
         switch self {
         case .appleIntelligence: return .appleIntelligence
+        case .appleAutomatic: return .appleAutomatic
+        case .privateCloudCompute: return .privateCloudCompute
         case .codex: return .codex
         case .claude: return .claude
         case .grok: return .grok
@@ -220,6 +229,8 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
     var model: String {
         switch self {
         case .appleIntelligence: return AppleIntelligence.modelID
+        case .appleAutomatic: return "apple-automatic"
+        case .privateCloudCompute: return "private-cloud-compute"
         case .codex(let model, _), .claude(let model, _), .grok(let model, _),
             .openCode(let model, _), .cursor(let model, _), .api(_, let model, _):
             return model
@@ -231,7 +242,7 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
         case .codex(_, let effort), .claude(_, let effort), .grok(_, let effort),
             .openCode(_, let effort), .cursor(_, let effort), .api(_, _, let effort):
             return effort
-        case .appleIntelligence:
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute:
             return nil
         }
     }
@@ -245,15 +256,35 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
         case .cursor(let model, _): return .cursor(model: model, effort: effort)
         case .api(let connection, let model, _):
             return .api(connection: connection, model: model, effort: effort)
-        case .appleIntelligence: return self
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute: return self
         }
     }
 
     /// The one route with nothing to bill and nothing to configure, so it needs no capability gate.
     var isOnDevice: Bool { self == .appleIntelligence }
 
+    var isAppleRoute: Bool {
+        switch self {
+        case .appleIntelligence, .appleAutomatic, .privateCloudCompute: true
+        default: false
+        }
+    }
+
+    var isPrivateCloud: Bool { self == .privateCloudCompute }
+
+    var appleRouteTitle: String {
+        switch self {
+        case .appleIntelligence: String(localized: "On This Mac")
+        case .appleAutomatic: String(localized: "Apple Intelligence (Automatic)")
+        case .privateCloudCompute: String(localized: "Private Cloud Compute")
+        default: model
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case appleIntelligence
+        case appleAutomatic
+        case privateCloudCompute
         case codex
         case chatGPT
         case claude
@@ -271,6 +302,14 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        if container.contains(.appleAutomatic) {
+            self = .appleAutomatic
+            return
+        }
+        if container.contains(.privateCloudCompute) {
+            self = .privateCloudCompute
+            return
+        }
         if container.contains(.appleIntelligence) {
             self = .appleIntelligence
             return
@@ -321,6 +360,10 @@ enum AIModelSelection: Codable, Equatable, Hashable, Sendable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
+        case .appleAutomatic:
+            _ = container.nestedContainer(keyedBy: ValueKeys.self, forKey: .appleAutomatic)
+        case .privateCloudCompute:
+            _ = container.nestedContainer(keyedBy: ValueKeys.self, forKey: .privateCloudCompute)
         case .appleIntelligence:
             _ = container.nestedContainer(keyedBy: ValueKeys.self, forKey: .appleIntelligence)
         case .codex(let model, let effort):

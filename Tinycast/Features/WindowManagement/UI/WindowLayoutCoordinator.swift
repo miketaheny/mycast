@@ -17,6 +17,7 @@ final class WindowLayoutCoordinator {
     private unowned let core: AppCore
     /// One run at a time: a held shortcut must not stack two passes over the same windows.
     private var run: Task<Void, Never>?
+    private var activeRunID: UUID?
 
     init(
         store: WindowLayoutStore, settings: AppSettings, appIndex: AppIndex,
@@ -56,15 +57,45 @@ final class WindowLayoutCoordinator {
         if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
         let gap = CGFloat(settings.windowGap)
         run?.cancel()
+        let operationID = UUID()
+        activeRunID = operationID
         run = Task { [weak self] in
-            let outcome = await WindowLayoutRunner.run(layout, gap: gap)
+            let outcome = await WindowLayoutRunner.run(layout, gap: gap) {
+                self?.activeRunID == operationID && self?.settings.windowManagementEnabled == true
+            }
             await self?.report(outcome, for: layout)
+            if self?.activeRunID == operationID {
+                self?.activeRunID = nil
+                self?.run = nil
+            }
         }
+    }
+
+    func runWindowLayout(id: UUID, permits: @MainActor () -> Bool) async throws -> String {
+        guard settings.windowManagementEnabled, permits() else { throw SiriFailure.disabled }
+        guard let layout = store.layout(id: id) else { throw SiriFailure.staleReference }
+        guard activeRunID == nil else { throw SiriFailure.busy }
+        guard Permissions.isAccessibilityTrusted() else {
+            throw SiriFailure.operation(String(localized: "Enable Mycast Accessibility access before arranging windows."))
+        }
+        let operationID = UUID()
+        activeRunID = operationID
+        defer { if activeRunID == operationID { activeRunID = nil } }
+        let outcome = await WindowLayoutRunner.run(layout, gap: CGFloat(settings.windowGap)) {
+            permits() && self.settings.windowManagementEnabled && self.activeRunID == operationID
+        }
+        if let detail = detail(for: outcome) {
+            guard outcome.didAnything else { throw SiriFailure.operation(detail) }
+            return String(localized: "Applied part of the layout. \(detail)")
+        }
+        guard outcome.didAnything else { throw SiriFailure.noWindow }
+        return String(localized: "Window layout applied.")
     }
 
     func prepareForTermination() {
         run?.cancel()
         run = nil
+        activeRunID = nil
     }
 
     // MARK: - Library

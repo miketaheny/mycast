@@ -3,6 +3,8 @@ import AppKit
 enum PaletteMode: String, CaseIterable, Identifiable {
     case launcher
     case clipboard
+    case clips
+    case clipEditor
     case ai
     case aiHistory
     case calculatorHistory
@@ -31,13 +33,14 @@ enum PaletteMode: String, CaseIterable, Identifiable {
 
     var isNativeEditor: Bool {
         self == .snippetEditor || self == .quicklinkEditor || self == .eventEditor
-            || self == .customCommandEditor
+            || self == .customCommandEditor || self == .clipEditor
     }
 
     var systemImage: String {
         switch self {
         case .launcher: return "magnifyingglass"
         case .clipboard: return "doc.on.doc"
+        case .clips, .clipEditor: return "bookmark"
         case .ai: return "sparkles"
         case .aiHistory: return "clock.arrow.circlepath"
         case .calculatorHistory: return "plus.forwardslash.minus"
@@ -62,6 +65,8 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         switch self {
         case .launcher: return String(localized: "Search for apps and commands…")
         case .clipboard: return String(localized: "Type to filter entries…")
+        case .clips: return String(localized: "Search clips…")
+        case .clipEditor: return String(localized: "Clip editor")
         case .ai: return String(localized: "Ask anything…")
         case .aiHistory: return String(localized: "Search chats…")
         case .calculatorHistory:

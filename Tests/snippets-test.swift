@@ -23,6 +23,7 @@ struct SnippetsTests {
         testTemplateExpansion()
         testDynamicPlaceholders()
         testTemplateEncodingAndSelectionAlias()
+        testAmbientInputDetection()
         testKeywordPolicy()
         testKeywordLifecycle()
         await testKeywordListenerLifecycle()
@@ -51,6 +52,15 @@ struct SnippetsTests {
         check(
             "source revision changes with source content",
             SnippetSourceRevision(content: "same") != SnippetSourceRevision(content: "same\n"))
+    }
+
+    private static func testAmbientInputDetection() {
+        check("clipboard tokens require ambient input", SnippetTemplateEngine.readsAmbientInput("{clipboard offset=1}"))
+        check("selection modifiers require ambient input", SnippetTemplateEngine.readsAmbientInput("{selection | uppercase}"))
+        check("selection alias requires ambient input", SnippetTemplateEngine.readsAmbientInput("{selectedText}"))
+        check("explicit arguments do not require ambient input", !SnippetTemplateEngine.readsAmbientInput("{argument}"))
+        check("plain word is not an ambient token", !SnippetTemplateEngine.readsAmbientInput("clipboard"))
+        check("date token stays available", !SnippetTemplateEngine.readsAmbientInput("{date}"))
     }
 
     private static func testEditorSession() {

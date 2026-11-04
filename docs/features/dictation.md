@@ -16,7 +16,7 @@ compilation of its 2-bit weights; Ultra's encoder and both variants' decoder/joi
 
 ## Invariants
 
-- `AppCore` owns the model store and coordinator. The microphone session, panel and focused target
+- `AppCore` owns the model store and coordinator. The dictation microphone session, panel and focused target
   belong only to `DictationCoordinator`; no recording starts merely by launching Tinycast or opening
   Settings.
 - The enable switch is consent. It explains microphone and Accessibility access before enabling,
@@ -75,9 +75,11 @@ compilation of its 2-bit weights; Ultra's encoder and both variants' decoder/joi
   selectable. Switching models reaps the old helper before loading the next; removing a loaded model
   stops its helper before deleting the directory and blocks new requests for that model meanwhile.
   Cancelling an active transcription, failed inference and normal quit stop the helper; late results cannot paste.
-- Audio stays in memory, bounded to five minutes of mono 16 kHz Float32 samples. Pipes carry
-  bounded JSON control messages and binary audio; recordings are never written to disk or sent
-  over the network. Long recordings split near a quiet passage without overlapping samples.
+- Shortcut/composer dictation audio stays in memory, bounded to five minutes of mono 16 kHz Float32
+  samples. Pipes carry bounded JSON control messages and binary audio; those sessions are never
+  written to disk or sent over the network. Long dictation segments split near a quiet passage without
+  overlapping samples. The separate [recorded-notes workflow](notes.md#recorded-notes) deliberately
+  saves its audio and borrows only this feature's model service.
 - Live insertion is off by default and flushes at speech pauses, or after eight seconds of
   unpaused speech at the latest. While recording, the coordinator transcribes the audio since the
   last flush and pastes each chunk through `TextInjector` in order; finishing lets queued chunks
@@ -111,6 +113,25 @@ compilation of its 2-bit weights; Ultra's encoder and both variants' decoder/joi
   pure decision driven by text around the caret. Capitalization adapts by default and can be disabled
   without disabling contextual spaces; if an app does not expose that context through
   Accessibility, the plain transcript is inserted without guessing.
+
+## Shared transcription for recorded notes
+
+`AppCore.noteRecordings` receives the existing `DictationModelStore`. It captures the selected
+`dictationModel` and `dictationLanguage` for each transcription operation and calls
+`transcribe(_:model:language:)` with bounded 60-second audio segments. Model installation, helper
+isolation, busy rejection, cancellation, idle release and removal rules remain shared. There is no
+second model instance or model download location.
+
+Notes owns a different capture lifecycle: microphone audio goes to its durable CAF file and never
+through `DictationCoordinator`, `TextInjector`, dictation's output-volume ducking, live insertion or
+clipboard destination. It uses the selected `dictationMicrophone`, but starting a note recording does
+not enable the global dictation shortcut or require Accessibility. The Notes action itself requests
+microphone permission. Dictation remains memory-only; enabling Notes does not change that promise.
+
+Stopping or importing a recording starts local transcription only when the selected model is installed
+and the shared worker is idle. If it is not, the audio stays saved for a manual retry. Busy failures
+can also occur between chunks if another caller uses the shared worker. The recorded-notes library,
+recovery behavior, export, and AI step are documented in [Notes](notes.md#recorded-notes).
 
 ## Validation
 

@@ -19,7 +19,9 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
         metrics: InterfaceMetrics,
         languages: [Locale.Language],
         onRetranslate: @escaping (Locale.Language) -> Void,
-        onReplace: @escaping (String) -> Void
+        onReplace: @escaping (String) -> Void,
+        onRetry: @escaping () -> Void = {},
+        onUseOnDevice: @escaping () -> Void = {}
     ) {
         dismiss()
         self.state = state
@@ -35,7 +37,8 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
                 onCancel: { [weak self] in self?.dismiss() },
                 onRetranslate: { [weak self] in self?.onRetranslate?($0) },
                 onOpenLanguageSettings: { [weak self] in self?.openLanguageSettings() },
-                onHeight: { [weak self] in self?.resize(toHeight: $0) }
+                onHeight: { [weak self] in self?.resize(toHeight: $0) },
+                onRetry: onRetry, onUseOnDevice: onUseOnDevice
             ).environment(\.metrics, metrics).motionScope())
         // The controller owns the frame; without this the top edge drifts as the reply grows.
         hosting.sizingOptions = []

@@ -22,6 +22,7 @@ struct ChatTranscriptView: View {
     let surface: ChatSurface
     /// Offered on the last reply once it has finished; nil where a surface has no room for it.
     var onRegenerate: (() -> Void)?
+    var onUseOnDevice: (() -> Void)?
     /// Answers with one of the last reply's choices; nil leaves them unshown.
     var onChoose: ((String) -> Void)?
     var find: ChatFindHighlight?
@@ -51,6 +52,7 @@ struct ChatTranscriptView: View {
                             status: isLast ? status : nil,
                             onRegenerate: isLast && message.role == .assistant
                                 ? onRegenerate : nil,
+                            onUseOnDevice: isLast && message.state == .failed ? onUseOnDevice : nil,
                             // Only the latest reply's choices still answer anything.
                             onChoose: isLast && message.state == .complete ? onChoose : nil
                         )
@@ -184,6 +186,7 @@ private struct ChatMessageView: View, @MainActor Equatable {
     let surface: ChatSurface
     let status: String?
     let onRegenerate: (() -> Void)?
+    let onUseOnDevice: (() -> Void)?
     let onChoose: ((String) -> Void)?
     @Environment(\.chatTextHighlight) private var highlight
 
@@ -208,6 +211,11 @@ private struct ChatMessageView: View, @MainActor Equatable {
             if message.role == .user { Spacer(minLength: metrics.spacing.xxl) }
             VStack(alignment: message.role == .user ? .trailing : .leading, spacing: metrics.spacing.xxs) {
                 content
+                if let route = message.usage?.resolvedModel {
+                    Text(route.appleRouteTitle)
+                        .font(metrics.typography.rowTrailing)
+                        .foregroundStyle(Theme.Colors.textTertiary)
+                }
                 if message.state != .streaming { footer }
             }
             .contentShape(Rectangle())
@@ -230,6 +238,7 @@ private struct ChatMessageView: View, @MainActor Equatable {
             if message.role == .user { timestamp }
             ChatCopyButton(text: parts.text)
             if let onRegenerate { RegenerateButton(action: onRegenerate) }
+            if let onUseOnDevice { Button("Use On This Mac", action: onUseOnDevice) }
             if message.role == .assistant { timestamp }
         }
         .opacity(hovered ? 1 : 0)
@@ -338,6 +347,7 @@ extension ChatMessageView {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.surface == rhs.surface && lhs.status == rhs.status
             && (lhs.onRegenerate == nil) == (rhs.onRegenerate == nil)
+            && (lhs.onUseOnDevice == nil) == (rhs.onUseOnDevice == nil)
             && (lhs.onChoose == nil) == (rhs.onChoose == nil)
     }
 }

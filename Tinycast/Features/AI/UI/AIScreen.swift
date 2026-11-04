@@ -154,7 +154,9 @@ struct AIScreen: PaletteScreen {
                 availability: { chatCoordinator.availability(for: chat) },
                 onConfigure: chatCoordinator.showSettings,
                 onAppear: chatCoordinator.prepareForChat,
-                onChoose: { coordinator.send($0) }))
+                onChoose: { coordinator.send($0) },
+                onUseOnDevice: { chatCoordinator.useOnDevice(in: chat) },
+                onRegenerate: { coordinator.regenerate() }))
     }
 }
 
@@ -165,6 +167,8 @@ private struct AIChatView: View {
     let onConfigure: () -> Void
     let onAppear: () -> Void
     let onChoose: (String) -> Void
+    let onUseOnDevice: () -> Void
+    let onRegenerate: () -> Void
 
     var body: some View {
         Group {
@@ -181,6 +185,8 @@ private struct AIChatView: View {
                     status: chat.liveStatus,
                     usage: chat.usage,
                     surface: .palette,
+                    onRegenerate: chat.isStreaming ? nil : onRegenerate,
+                    onUseOnDevice: chat.session.model?.isAppleRoute == true ? onUseOnDevice : nil,
                     onChoose: chat.isStreaming || !settings.choicesEnabled ? nil : onChoose)
             }
         }

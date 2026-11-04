@@ -184,7 +184,7 @@ panel, the shortcut-recorder callout and the Notes switcher, and `menuRow` is de
 The opt-in Dictation capsule adds `dictationPanel 144×44`, with 2pt waveform bars separated by 3pt.
 
 Notes adds `noteWindow 440×180` (opening size on a first run, and the floor), `noteWindowMaxHeight 860`,
-`noteTitlebar 44`, `noteTitleInset 120`, `noteEditorInset 16`, `noteSearchHeight 34`,
+`noteRecordingsHeight 480`, `noteTitlebar 52`, `noteTitleInset 156`, `noteEditorInset 16`, `noteSearchHeight 34`,
 `noteFooterHeight 28`, `noteGlyph 16`, `noteEmptyGlyph 28`, and `noteHeadingMenu 220×159`.
 
 AI Chat adds `aiChatWindow 960×660` (opening size), `aiChatWindowMinimum 680×440`, a sidebar of
@@ -283,25 +283,39 @@ applies `GlassEffectView()` → one continuous **`panel`** corner clip, so
 Notes and the palette round identically. The clip is larger than the theme frame's own corner, so it
 is what shows; `invalidateShadow()` on every show recuts the shadow to match.
 
-The title bar is a 44-point band, and both halves of it are deliberate. `titleVisibility` is
+The title bar is a 52-point band, and both halves of it are deliberate. `titleVisibility` is
 `.hidden` and `NotesView` draws the title itself, centred on the **window**: a titlebar accessory
 drops `NSThemeFrame` off its centred-title layout, so the native title would sit beside the traffic
 lights. The drawn title is not hit-testable, so clicks fall through to the real title bar and drag
-the window. The three actions cannot do that, so they live in an `NSTitlebarAccessoryViewController`
-at `.trailing` — `NoteTitlebarActions`, the launcher's footer capsule (`BarButton` in a
-`frosted(in: Capsule())`) with glyphs in place of pills. Its 44-point height is what sizes the band.
+the window. `NotesView` draws the free drag region and the trailing `NoteTitlebarActions` capsule in
+one band. Create, Browse, Recordings and Open Folder use `BarButton` in a `frosted(in: Capsule())`,
+with glyphs in place of the launcher's footer pills. The title's symmetric 156-point inset keeps it
+clear of the controls. AppKit's traffic lights are seated within the same band.
 
 `NotesWindowController` fits the height to the editor on every edit and AppKit autosaves the frame
 under `"Notes Window"`; only a title-bar double-click computes a top-right target. The window shows exactly
-one surface at a time — editor, switcher, or the "No Notes" empty state — and the character count is
+one main surface at a time — editor, Recordings, or the "No Notes" empty state — and the character count is
 part of the editor surface, so it never appears without a note.
 
-The header keeps a fixed slot for status so Saving, Saved, failure, and conflict symbols cannot move
-the controls. Failure and conflict symbols can be clicked to reopen their recovery report after a
-dismissal. A title click opens the in-window note switcher; dragging the title, note icon, or otherwise
-empty header moves the panel after a three-point threshold. Create, Reveal, Hide, and actionable status
-remain click-only controls. Escape closes the switcher before hiding, while Command-W and the hide
-control order the panel out. Show Notes only shows or focuses; focus loss leaves the panel visible.
+Browse opens a separate borderless switcher child window, rather than replacing the editor. Escape
+closes the heading menu or switcher before hiding the editor; Command-W and the close control hide the
+panel. The title is not a button. Focus loss leaves the panel visible.
+
+Recordings opens from the title-bar waveform and keeps Mycast's existing glass, spacing and controls.
+The window requests `noteRecordingsHeight`, constrained by the visible screen, and pauses editor-driven
+height fitting while this surface is shown. Its toolbar contains Back and New/Import Recording, or a
+duration and Stop Recording during capture. The library searches titles; row metadata stays separate
+from the text loaded only for the selected recording. Selecting a row shows playback/seek controls,
+Transcript and AI Notes tabs, retry/settings and generation
+actions, an opt-in open-note checkbox, and Open as Note. The AI route label links to AI Settings; without
+an installed transcription model the action links to Dictation Settings. Errors and processing status
+remain visible, and Cancel is hidden during audio finalization. A stale summary reads Previous version.
+
+Back or Escape goes from detail to library to editor. Returning to the editor stops playback and
+resumes content fitting; hiding the panel also stops playback but keeps capture and processing alive.
+Capture changes the title-bar glyph and temporarily exposes the Notes menu-bar item with a recording
+glyph and Stop Recording, even when its normal menu-bar preference is off. Stopping restores that
+preference. The workflow and persistence rules are in [Notes](features/notes.md#recorded-notes).
 
 The editor is one native TextKit 2 surface. Its string is the canonical Markdown source, and Render
 Markdown styles it in place with no new tokens. Notes type sits one system text style above the rest

@@ -261,7 +261,9 @@ final class AIChatState {
             break
         case .usage(let usage):
             guard var message = session.messages.last, message.role == .assistant else { return }
-            message.usage = usage
+            var reported = usage
+            reported.resolvedModel = reported.resolvedModel ?? message.usage?.resolvedModel
+            message.usage = reported
             session.replaceLast(with: message)
         case .finished:
             finishLast(state: .complete, fallback: String(localized: "No response"))

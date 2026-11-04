@@ -24,7 +24,10 @@ enum WindowLayoutRunner {
     }
 
     /// The one entry point. `gap` is the preferred gap; the layout decides whether to use it.
-    static func run(_ layout: WindowLayout, gap: CGFloat) async -> Outcome {
+    static func run(
+        _ layout: WindowLayout, gap: CGFloat, permits: @MainActor () -> Bool = { true }
+    ) async -> Outcome {
+        guard permits(), !Task.isCancelled else { return Outcome() }
         // An explicit user gesture, so prompting for the grant is appropriate here.
         guard Permissions.ensureAccessibility() else {
             return Outcome(isBlockedOnPermission: true)
@@ -43,11 +46,11 @@ enum WindowLayoutRunner {
 
         let pending = plan.opens
         if !pending.isEmpty {
-            await open(pending, outcome: &outcome)
-            await placeOpened(pending, bound: &bound, outcome: &outcome)
+            await open(pending, outcome: &outcome, permits: permits)
+            await placeOpened(pending, bound: &bound, outcome: &outcome, permits: permits)
         }
         // Last, so no app this run opened can activate over the one the layout names.
-        if !Task.isCancelled, let frontmost = plan.frontmostEntryID.flatMap({ bound[$0] }),
+        if permits(), !Task.isCancelled, let frontmost = plan.frontmostEntryID.flatMap({ bound[$0] }),
             !userSwitchedApps(since: startingApp, opening: pending)
         {
             AXWindowAccess.focus(frontmost.window, in: frontmost.application, of: frontmost.app)
@@ -141,9 +144,10 @@ enum WindowLayoutRunner {
     // MARK: - Opening
 
     private static func open(
-        _ placements: [WindowLayoutPlan.Placement], outcome: inout Outcome
+        _ placements: [WindowLayoutPlan.Placement], outcome: inout Outcome, permits: @MainActor () -> Bool
     ) async {
         for placement in placements {
+            guard permits(), !Task.isCancelled else { return }
             guard
                 let url = NSWorkspace.shared.urlForApplication(
                     withBundleIdentifier: placement.bundleID)
@@ -170,14 +174,14 @@ enum WindowLayoutRunner {
     /// A bounded wait inside this gesture's own task: no timer, no observer, nothing left behind.
     private static func placeOpened(
         _ placements: [WindowLayoutPlan.Placement],
-        bound: inout [UUID: WindowInventory.Element], outcome: inout Outcome
+        bound: inout [UUID: WindowInventory.Element], outcome: inout Outcome, permits: @MainActor () -> Bool
     ) async {
         var pending = placements
         // `ContinuousClock`, so a clock step or a sleep cannot shorten or extend the wait.
         let deadline = ContinuousClock.now + launchDeadline
-        while !pending.isEmpty, ContinuousClock.now < deadline, !Task.isCancelled {
+        while permits(), !pending.isEmpty, ContinuousClock.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: pollInterval, tolerance: pollInterval)
-            guard !Task.isCancelled else { break }
+            guard permits(), !Task.isCancelled else { break }
             pending = pending.filter { placement in
                 guard let (application, app) = WindowInventory.application(for: placement.bundleID),
                     let window = WindowInventory.unclaimedWindows(

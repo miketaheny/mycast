@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-DERIVED=build/strings
+DERIVED="${TINYCAST_STRINGS_DERIVED_DATA:-build/strings}"
 xcodebuild build -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
     CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DERIVED" -quiet
 

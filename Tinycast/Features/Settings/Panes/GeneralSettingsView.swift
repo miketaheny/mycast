@@ -18,6 +18,9 @@ struct GeneralSettingsView: View {
                 SettingsSectionHeader(.generalGlobalShortcuts)
             }
 
+            SpotlightSettingsSection()
+            SiriSettingsSection().environment(core.siri)
+
             Section {
                 Picker(selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { language in

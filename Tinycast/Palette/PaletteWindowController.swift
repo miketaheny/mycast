@@ -410,6 +410,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 core.quicklinkCoordinator.cancelQuicklinkEditing()
                 return true
             }
+            if core.palette.mode == .clipEditor, !core.palette.isComposing {
+                core.clipCoordinator.cancelClipEditing()
+                return true
+            }
             if core.palette.mode == .snippetEditor, !core.palette.isComposing {
                 core.snippetCoordinator.cancelSnippetEditing()
                 return true
@@ -427,6 +431,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 switch core.palette.mode {
                 case .quicklinkEditor:
                     core.quicklinkCoordinator.saveQuicklink()
+                case .clipEditor:
+                    core.clipCoordinator.saveClip()
                 case .snippetEditor:
                     core.snippetCoordinator.requestSnippetSave()
                 case .eventEditor:

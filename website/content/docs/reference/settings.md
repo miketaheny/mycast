@@ -43,6 +43,45 @@ There are 21 panes in four groups.
 See [The palette](/docs/palette), [Learned ranking](/docs/launcher#learned-ranking) and
 [Hotkeys](/docs/reference/hotkeys#hyper-key).
 
+### Spotlight & ⌘Space
+
+In the Mycast fork, **General → Spotlight & ⌘Space** provides searchable setup, restoration and
+performance instructions, with buttons to open Keyboard and Spotlight settings.
+
+**Use Mycast with ⌘Space:**
+
+1. Open **System Settings → Keyboard → Keyboard Shortcuts → Spotlight** and turn off
+   **Show Spotlight search**, or give it a different shortcut.
+2. Quit competing launchers or remove their ⌘Space binding, including other copies of Mycast.
+3. In Mycast's **General → Show Launcher**, click the recorder and press ⌘Space.
+4. Enable **Launch at login**, close Settings and test the shortcut from another app.
+
+If it still conflicts, check **Keyboard Shortcuts → Input Sources**, resolve the conflict and record
+the shortcut again. You can retain Spotlight's menu bar access and its separate ⌥⌘Space Finder
+search shortcut. See Apple's [keyboard shortcut settings](https://support.apple.com/guide/mac-help/mchlp2262/mac)
+and [Spotlight shortcuts](https://support.apple.com/guide/mac-help/spotlight-keyboard-shortcuts-mh26783/mac).
+
+For file results, enable **File Search**, grant Full Disk Access, choose **Search Scopes**, and turn
+on **Show in launcher** in Mycast's File Search settings. Its [filename index](/docs/features/file-search)
+is independent of Spotlight and has its own ignore patterns.
+
+**Restore Spotlight:** click Mycast's **Show Launcher** recorder and press Delete, or assign another
+shortcut first. Then enable **Show Spotlight search** in macOS Keyboard Shortcuts and set it to
+⌘Space. Close Settings and test it. Turn off Mycast's **Launch at login** if you no longer want it to
+start automatically.
+
+**Reduce background work only if needed:** changing the shortcut does not stop indexing. Check
+Activity Monitor for sustained CPU or disk activity, and let initial or post-update indexing finish
+before changing settings. In **System Settings → Spotlight → Search Privacy**, exclude specific
+folders or external volumes you do not need in Spotlight, such as generated build output. This removes
+them from Spotlight and Finder search; excluding the whole startup disk also affects app update
+notifications. Remove an exclusion to restore coverage, allowing time for reindexing. See Apple's
+[Search Privacy guidance](https://support.apple.com/guide/mac-help/mchl1bb43b84/mac).
+
+Turning off result categories controls displayed results, not indexing. Leave system-wide indexing
+enabled and avoid disabling Spotlight services or repeatedly rebuilding the index. Spotlight
+exclusions do not change Mycast's separate File Search scopes or ignore patterns.
+
 ### Permissions
 
 Shows whether **Accessibility** and **Calendars** access is granted, and opens the right System

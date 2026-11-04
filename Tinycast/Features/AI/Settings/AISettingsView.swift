@@ -33,6 +33,7 @@ struct AISettingsView: View {
                 .settingsEnabled(appSettings.aiEnabled)
 
             Group {
+                AppleCloudSettingsSection()
                 defaultModelSection
                 chatSection
                 conversationsSection

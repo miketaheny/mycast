@@ -39,6 +39,7 @@ final class QuickActionRunner {
     static func run(
         _ action: QuickAction, selection: String, using provider: any AIProvider,
         instructionOverride: String?,
+        onRoute: @MainActor (AppleAIResolvedRoute) -> Void = { _ in },
         onDelta: @MainActor (String) -> Void = { _ in }
     ) async throws -> String {
         let request = AIRequest(
@@ -52,6 +53,8 @@ final class QuickActionRunner {
             maxOutputTokens: maxOutputTokens(for: action, selection: selection, on: provider))
         var text = ""
         for try await event in provider.stream(request) {
+            try Task.checkCancellation()
+            if case .usage(let usage) = event, let route = usage.resolvedModel { onRoute(route) }
             guard case .text(let delta) = event else { continue }
             text += delta
             onDelta(delta)
@@ -67,7 +70,9 @@ final class QuickActionRunner {
     private static func maxOutputTokens(
         for action: QuickAction, selection: String, on provider: any AIProvider
     ) -> Int {
-        guard provider is AppleIntelligenceProvider else { return AIRequest.defaultMaxOutputTokens }
+        guard provider.outputTokenLimit == AppleAIRoutingPolicy.localOutputTokens else {
+            return AIRequest.defaultMaxOutputTokens
+        }
         let approximateTokens = max(selection.count / 3, 64)
         return action == .summarize ? min(approximateTokens, 512) : approximateTokens * 2
     }

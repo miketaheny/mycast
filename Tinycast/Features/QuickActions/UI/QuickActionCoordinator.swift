@@ -235,6 +235,7 @@ final class QuickActionCoordinator {
         }
         let state = QuickActionPanelState(
             action: action, original: selection, targetLanguage: targetLanguage)
+        state.requestedModel = store.model(for: action) ?? core.aiSettings.defaultModel
         let previews = store.settings.previewsResult(action)
         if previews { present(state, target: target) }
         await perform(state, target: target, previewing: previews)
@@ -279,7 +280,14 @@ final class QuickActionCoordinator {
             if !previewing { present(state, target: target) }
             state.requireLanguageDownload()
         } catch {
-            report(error, state: state, previewing: previewing)
+            if !previewing, state.requestedModel?.isAppleRoute == true,
+                state.requestedModel?.isOnDevice == false
+            {
+                present(state, target: target)
+                state.fail(error.localizedDescription)
+            } else {
+                report(error, state: state, previewing: previewing)
+            }
         }
     }
 
@@ -307,10 +315,19 @@ final class QuickActionCoordinator {
         if state.action.usesTranslationFramework {
             return try await TextTranslator.translate(state.original, to: state.targetLanguage)
         }
-        let provider = try core.quickActionProvider(for: state.action)
+        let provider: any AIProvider
+        if let selection = state.overrideModel {
+            provider = try AIProviderFactory.make(
+                selection: selection, settings: core.aiSettings,
+                subscription: core.chatGPTSubscription, installedAI: core.installedAI,
+                guardrails: .permissiveContentTransformations, workload: .textTransformation)
+        } else {
+            provider = try core.quickActionProvider(for: state.action)
+        }
         return try await QuickActionRunner.run(
             state.action, selection: state.original, using: provider,
             instructionOverride: store.settings.instructionOverride(for: state.action),
+            onRoute: { state.resolvedModel = $0 },
             onDelta: { delta in
                 guard streaming else { return }
                 state.append(delta)
@@ -362,6 +379,14 @@ final class QuickActionCoordinator {
             },
             onReplace: { [weak self] text in
                 self?.deliver(text, to: target, action: state.action)
+            },
+            onRetry: { [weak self] in
+                state.overrideModel = .privateCloudCompute
+                self?.rerun(state, target: target)
+            },
+            onUseOnDevice: { [weak self] in
+                state.overrideModel = .appleIntelligence
+                self?.rerun(state, target: target)
             })
     }
 

@@ -69,6 +69,12 @@ struct RootPaletteView: View {
             return QuicklinkEditorScreen(
                 coordinator: core.quicklinkCoordinator, openMenuCorner: menuCorner,
                 openInputMenu: openInputOptions)
+        case .clips:
+            return SavedClipListScreen(
+                coordinator: core.clipCoordinator, vm: vm, metrics: metrics, openMenuCorner: menuCorner,
+                openActions: openActions, openInputMenu: openInputOptions)
+        case .clipEditor:
+            return SavedClipEditorScreen(coordinator: core.clipCoordinator)
         case .snippets:
             return SnippetsScreen(
                 store: snippets, core: core, vm: vm, openActions: openActions)
@@ -1087,6 +1093,7 @@ struct RootPaletteView: View {
         {
         case .extensionAccessory: toggleExtensionSearchAccessory()
         case .clipboardFilter: toggleClipboardFilter()
+        case .clipsFilter: core.clipCoordinator.requestFilterMenu()
         case .fileSearchFilter: toggleFileSearchFilter()
         case .emojiCategory: toggleEmojiCategory()
         case .aiModel: toggleAIModel()
@@ -1527,6 +1534,10 @@ struct RootPaletteView: View {
         }
         if vm.mode == .quicklinkEditor {
             core.quicklinkCoordinator.cancelQuicklinkEditing()
+            return
+        }
+        if vm.mode == .clipEditor {
+            core.clipCoordinator.cancelClipEditing()
             return
         }
         if vm.mode == .snippetEditor {

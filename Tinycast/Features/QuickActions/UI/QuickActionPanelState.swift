@@ -17,6 +17,9 @@ final class QuickActionPanelState {
     let original: String
     private(set) var output = ""
     private(set) var phase: Phase = .running
+    var requestedModel: AIModelSelection?
+    var overrideModel: AIModelSelection?
+    var resolvedModel: AppleAIResolvedRoute?
     var targetLanguage: Locale.Language
 
     @ObservationIgnored private var cachedDiff: [TextDiffEngine.Chunk]?

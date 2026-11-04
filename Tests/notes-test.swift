@@ -8,6 +8,7 @@ struct NotesTests {
 
     static func main() async throws {
         try testRepositoryAndSearch()
+        try testRepositoryCreatesCompleteSource()
         testDerivedTitles()
         testMarkdownParser()
         testMarkdownEditing()
@@ -23,9 +24,263 @@ struct NotesTests {
         try await testCollectionMutationsFlushTheDraft()
         try await testStoreRecoversFromFailures()
         try await testStoreRelocates()
+        try await testGeneratedNotesPreserveDrafts()
+        try await testGeneratedNotesCancellation()
+        try await testGeneratedNotesUseCurrentFolder()
+        try await testReadOnlyDocumentsDoNotCreateStorage()
+        try await testReadOnlyDocumentsPreserveDrafts()
+        try await testReadOnlyDocumentsFollowIdentityAndFolder()
+        try await testReadOnlyDocumentsPreserveCorruptFiles()
 
         print(failures == 0 ? "Notes tests passed" : "\(failures) tests failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private static func testRepositoryCreatesCompleteSource() throws {
+        let root = temporaryRoot("generated-source")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let existing = try repository.create(title: "Meeting", source: "Original notes")
+        let source = "# Summary\n\n" + String(repeating: "Café 📝 — decision and action.\n", count: 4_096)
+        let generated = try repository.create(title: "méeting", source: source)
+        check(
+            "creation publishes the entire supplied Unicode source",
+            try generated.source == source && repository.load(generated.id).source == source)
+        check(
+            "generated titles claim a free filename without replacing the original",
+            try generated.id.rawValue == "méeting 2.md" && repository.load(existing.id).source == "Original notes")
+        check(
+            "creation leaves only complete notes and no staging files",
+            try FileManager.default.contentsOfDirectory(atPath: repository.notesDirectory.path).sorted()
+                == ["Meeting.md", "méeting 2.md"].sorted())
+    }
+
+    private static func testReadOnlyDocumentsDoNotCreateStorage() async throws {
+        let root = temporaryRoot("readonly-missing")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = NotesRepository(notesDirectory: root.appendingPathComponent("Notes"))
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        check("a read-only repository query treats absent storage as empty", try repository.listExisting().isEmpty)
+        let documents = try await store.readOnlyDocuments()
+        check("a read-only store query does not create its root", !FileManager.default.fileExists(atPath: root.path))
+        check(
+            "a query leaves the unopened editor and collection unchanged",
+            documents.isEmpty && !store.isLoaded && store.activeID == nil && store.summaries.isEmpty)
+
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await store.readOnlyDocuments()
+        }
+        do {
+            _ = try await cancelled.value
+            check("a cancelled read-only query cannot return content", false)
+        } catch is CancellationError {
+            check("a cancelled read-only query creates no storage", !FileManager.default.fileExists(atPath: root.path))
+        }
+    }
+
+    private static func testReadOnlyDocumentsPreserveDrafts() async throws {
+        let root = temporaryRoot("readonly-draft")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let active = try repository.create(title: "Active", source: "Saved active text")
+        let other = try repository.create(title: "Other", source: "Saved other text")
+        let store = NotesStore(repository: repository, loadSelection: { active.id })
+        defer { store.stop() }
+        _ = await store.start()
+        store.updateSource("Unsaved café 📝 draft")
+        store.stop()
+        let summaries = store.summaries
+        let editorEpoch = store.editorEpoch
+        let documents = try await store.readOnlyDocuments()
+        check(
+            "content queries use the active unsaved source and read other notes from disk",
+            documents.first { $0.1.id == active.id }?.1.source == "Unsaved café 📝 draft"
+                && documents.first { $0.1.id == other.id }?.1.source == "Saved other text")
+        check(
+            "content queries preserve selection, draft, and editor identity",
+            store.activeID == active.id && store.isDirty && store.source == "Unsaved café 📝 draft"
+                && store.editorEpoch == editorEpoch && store.summaries == summaries)
+        check(
+            "content queries do not flush the active draft",
+            try repository.load(active.id).source == "Saved active text")
+    }
+
+    private static func testReadOnlyDocumentsFollowIdentityAndFolder() async throws {
+        let root = temporaryRoot("readonly-identity")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try repository(in: root, support: root.appendingPathComponent("first"))
+        let second = try repository(in: root, support: root.appendingPathComponent("second"))
+        let old = try first.create(title: "Meeting", source: "First library")
+        let replacement = try first.rename(id: old.id, title: "Renamed meeting")
+        let current = try second.create(title: "Renamed meeting", source: "Second library")
+        let store = NotesStore(repository: first)
+        defer { store.stop() }
+        let renamed = try await store.readOnlyDocuments()
+        check(
+            "content queries expose the new filename and remove the previous identity",
+            renamed.count == 1 && renamed.first?.1.id == replacement && !renamed.contains { $0.1.id == old.id })
+        do {
+            _ = try first.load(old.id)
+            check("an old filename cannot resolve after rename", false)
+        } catch {
+            check("a renamed file keeps its content under the new identity", try first.load(replacement).source == "First library")
+        }
+
+        await store.relocate(to: second)
+        let relocated = try await store.readOnlyDocuments()
+        check(
+            "identical filenames resolve only within the current notes folder",
+            store.notesDirectory == second.notesDirectory && relocated.count == 1
+                && relocated.first?.1.id == current.id && relocated.first?.1.source == "Second library")
+        check(
+            "querying a relocated unopened store never opens or rewrites either library",
+            try !store.isLoaded && store.activeID == nil
+                && first.load(replacement).source == "First library" && second.load(current.id).source == "Second library")
+        try second.trash(id: current.id)
+        let remaining = try await store.readOnlyDocuments()
+        check("deleted notes leave the next content query", remaining.isEmpty)
+    }
+
+    private static func testReadOnlyDocumentsPreserveCorruptFiles() async throws {
+        let root = temporaryRoot("readonly-corrupt")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let active = try repository.create(title: "Personal", source: "Original source")
+        let store = NotesStore(repository: repository, loadSelection: { active.id })
+        defer { store.stop() }
+        _ = await store.start()
+        store.updateSource("Keep this unsaved source")
+        store.stop()
+        let invalidURL = repository.fileURL(for: NoteID(rawValue: "Broken.md"))
+        let invalidBytes = Data([0xFF, 0xFE, 0x80])
+        try invalidBytes.write(to: invalidURL)
+        do {
+            _ = try await store.readOnlyDocuments()
+            check("an unreadable document fails instead of presenting an empty library", false)
+        } catch let failure as NotesRepository.Failure {
+            check("the query identifies the unreadable file", failure == .unreadable(invalidURL))
+        }
+        check("a failed query preserves corrupt file bytes", try Data(contentsOf: invalidURL) == invalidBytes)
+        check(
+            "a failed query leaves the editor draft and last saved source intact",
+            try store.isDirty && store.activeID == active.id && store.source == "Keep this unsaved source"
+                && repository.load(active.id).source == "Original source")
+    }
+
+    private static func testGeneratedNotesPreserveDrafts() async throws {
+        let root = temporaryRoot("generated-drafts")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let existing = try repository.create(title: "Meeting", source: "Original notes")
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        _ = await store.start()
+        store.updateSource("Unsaved personal notes")
+        let created = await store.create(title: "Meeting", source: "Generated summary", permitsApply: { true })
+        let generatedID = try require(store.activeID)
+        check(
+            "generated notes are selected as a separate clean document",
+            created && generatedID != existing.id && store.source == "Generated summary" && !store.isDirty)
+        check(
+            "creating generated notes flushes the prior draft without replacing it",
+            try repository.load(existing.id).source == "Unsaved personal notes")
+
+        _ = await store.select(existing.id)
+        store.updateSource("Draft before rejected generation")
+        let denied = await store.create(title: "Denied", source: "Must not be saved", permitsApply: { false })
+        check(
+            "an initially rejected generated note creates nothing and keeps the draft",
+            try !denied && store.activeID == existing.id && store.source == "Draft before rejected generation"
+                && !repository.list().contains { $0.id.rawValue == "Denied.md" })
+
+        var checks = 0
+        let superseded = await store.create(title: "Superseded", source: "Retained generated summary") {
+            checks += 1
+            return checks == 1
+        }
+        let savedID = NoteID(rawValue: "Superseded.md")
+        check(
+            "a result superseded during its write remains saved without switching the editor",
+            try !superseded && checks == 2 && store.activeID == existing.id
+                && store.source == "Draft before rejected generation"
+                && store.summaries.contains { $0.id == savedID }
+                && repository.load(savedID).source == "Retained generated summary")
+
+        checks = 0
+        let edited = await store.create(title: "Edited during generation", source: "Another summary") {
+            checks += 1
+            if checks == 2 { store.updateSource("New edit made while generation was saving") }
+            return true
+        }
+        check(
+            "an edit at the apply boundary remains dirty and is not replaced by generated text",
+            !edited && checks == 2 && store.activeID == existing.id && store.isDirty
+                && store.source == "New edit made while generation was saving")
+        check(
+            "a generated result blocked by a new edit is still retained separately",
+            try repository.load(NoteID(rawValue: "Edited during generation.md")).source == "Another summary")
+        _ = await store.flush()
+        check(
+            "the preserved new edit remains saveable to its own note",
+            try repository.load(existing.id).source == "New edit made while generation was saving")
+    }
+
+    private static func testGeneratedNotesCancellation() async throws {
+        let root = temporaryRoot("generated-cancel")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let existing = try repository.create(title: "Personal", source: "Keep this note")
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        _ = await store.start()
+        let cancelledBeforeWrite = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await store.create(title: "Cancelled early", source: "Discarded", permitsApply: { true })
+        }
+        let earlyApplied = await cancelledBeforeWrite.value
+        check(
+            "cancellation before writing neither creates a note nor changes the editor",
+            try !earlyApplied && store.activeID == existing.id && store.source == "Keep this note"
+                && !repository.list().contains { $0.id.rawValue == "Cancelled early.md" })
+
+        let cancelledAfterWrite = Task {
+            var checks = 0
+            return await store.create(title: "Cancelled late", source: "Recoverable generated summary") {
+                checks += 1
+                if checks == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+                return true
+            }
+        }
+        let lateApplied = await cancelledAfterWrite.value
+        check(
+            "cancellation after writing preserves both saved output and the active document",
+            try !lateApplied && store.activeID == existing.id && store.source == "Keep this note"
+                && repository.load(NoteID(rawValue: "Cancelled late.md")).source
+                    == "Recoverable generated summary")
+    }
+
+    private static func testGeneratedNotesUseCurrentFolder() async throws {
+        let root = temporaryRoot("generated-folder")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try repository(in: root, support: root.appendingPathComponent("first"))
+        let second = try repository(in: root, support: root.appendingPathComponent("second"))
+        let firstNote = try first.create(title: "First folder", source: "Old folder notes")
+        let store = NotesStore(repository: first)
+        defer { store.stop() }
+        _ = await store.start()
+        store.updateSource("Saved to the old folder")
+        await store.relocate(to: second)
+        let created = await store.create(title: "Recording", source: "Current folder summary", permitsApply: { true })
+        let generatedID = try require(store.activeID)
+        check(
+            "generated notes use the current destination after a folder change",
+            try created && store.notesDirectory == second.notesDirectory
+                && second.load(generatedID).source == "Current folder summary")
+        check(
+            "generation in a new folder preserves the old folder and its last draft",
+            try first.list().count == 1 && first.load(firstNote.id).source == "Saved to the old folder")
     }
 
     private static func testRepositoryAndSearch() throws {

@@ -1798,10 +1798,14 @@ extension AIChatTests {
         let (store, directory) = temporaryStore("usage")
         defer { try? FileManager.default.removeItem(at: directory) }
         let reported = AIUsage(
-            inputTokens: 10, outputTokens: 59, cachedInputTokens: 6_401, reasoningTokens: 51,
+            resolvedModel: .privateCloudCompute, inputTokens: 10, outputTokens: 59, cachedInputTokens: 6_401, reasoningTokens: 51,
             contextWindow: 200_000, costUSD: 0.0009)
         let chat = AIChatState(history: store)
-        chat.send("Hi", using: ScriptedProvider(rounds: [[.text("Yo"), .usage(reported), .finished]]))
+        var counts = reported
+        counts.resolvedModel = nil
+        chat.send("Hi", using: ScriptedProvider(rounds: [[
+            .usage(AIUsage(resolvedModel: .privateCloudCompute)), .text("Yo"), .usage(counts), .finished
+        ]]))
         await settle(chat)
         expect(chat.usage == reported, "the reply carries what its route reported")
         expect(reported.contextTokens == 6_470, "the context counts cached prompt tokens too")

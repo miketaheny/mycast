@@ -113,9 +113,22 @@ enum SettingsSearchCatalog {
 
     private static let general: [SettingsSearchEntry] = [
         .init(pane: .general, keywords: ["preferences", "settings"]),
+        .init(.generalSiri, "Enable Siri and Shortcuts", keywords: ["apple intelligence", "intents", "voice"]),
+        .init(.generalSiri, "Share notes", keywords: ["siri", "spotlight", "privacy"]),
+        .init(.generalSiri, "Share saved clips", keywords: ["siri", "spotlight", "privacy"]),
+        .init(.generalSiri, "Share recording transcripts", keywords: ["siri", "spotlight", "privacy"]),
         .init(
             .generalGlobalShortcuts, "Show Launcher",
             keywords: ["hotkey", "shortcut", "summon", "palette"]),
+        .init(
+            .generalSpotlight, "Use Mycast with ⌘Space",
+            keywords: ["spotlight", "command space", "cmd space", "default launcher", "replace", "setup"]),
+        .init(
+            .generalSpotlight, "Restore Spotlight",
+            keywords: ["command space", "cmd space", "undo", "revert", "shortcut"]),
+        .init(
+            .generalSpotlight, "Reduce Spotlight background work",
+            keywords: ["performance", "indexing", "cpu", "battery", "privacy", "mds", "mdworker"]),
         .init(
             .generalGeneral, "Language",
             keywords: ["localization", "translation", "locale", "region"]),
@@ -281,6 +294,8 @@ enum SettingsSearchCatalog {
         .init(
             pane: .ai, keywords: ["chat", "quick ai", "llm", "model", "openai", "anthropic"]),
         .init(.aiAI, "Enable AI", keywords: ["chat", "llm"]),
+        .init(.aiPrivateCloud, "Allow Private Cloud Compute", keywords: ["pcc", "automatic", "apple"]),
+        .init(.aiPrivateCloud, "Verify PCC Access", keywords: ["pcc", "verification", "entitlement"]),
         .init(
             .aiProviders, "Providers",
             keywords: [

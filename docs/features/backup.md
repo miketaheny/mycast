@@ -6,6 +6,14 @@ importing a Raycast export. The feature lives in `Features/Backup/`.
 A backup carries five independently selectable categories, ticked on export and again on import:
 **Settings & Shortcuts**, **Clipboard History**, **Snippets**, **Notes** and **Launcher Learning**.
 
+**Notes** carries Markdown files only. [Recorded notes](notes.md#recording-storage-and-recovery)
+keep audio, transcripts and generated output in the separate `NoteRecordings` directory; back up that
+complete directory separately while recording and processing are stopped.
+
+[Saved Clips](clips.md) is a separate authored library and is not included in `.tinycast` exports.
+Its metadata and attachments must be backed up together as the complete Clips directory, as described
+in the feature documentation. Clearing or importing Clipboard History does not change saved clips.
+
 ## Invariants
 
 - **`SettingsBackup`'s mirror is hand-written, and reflection is never the fix.** `AppSettingsKey` owns

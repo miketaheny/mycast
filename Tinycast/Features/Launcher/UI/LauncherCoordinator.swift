@@ -182,6 +182,12 @@ final class LauncherCoordinator {
             paletteCoordinator.togglePalette(mode: .calculatorHistory)
         case .clipboardHistory:
             paletteCoordinator.togglePalette(mode: .clipboard)
+        case .saveClip:
+            core.clipCoordinator.createClip()
+        case .saveClipboardAsClip:
+            core.clipCoordinator.createClip(fromClipboard: true)
+        case .searchClips:
+            core.clipCoordinator.openLibrary()
         case .pasteSequentially:
             core.clipboardCoordinator.pasteNextInSequence()
         case .searchEmoji:

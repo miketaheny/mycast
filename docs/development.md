@@ -3,6 +3,30 @@
 The local loop: set up, build, run, regenerate. Shipping a build is [release.md](release.md);
 verifying a change is [testing.md](testing.md).
 
+## Mycast local fork
+
+The local app is named **Mycast.app**. Debug uses bundle ID `com.mycast.app.dev` and Release uses
+`com.mycast.app`; both are treated as development channels, so upstream automatic updates are disabled.
+They use separate preferences, Application Support, caches, and settings-file directories from Tinycast.
+The source project and scheme retain their upstream names, and some interface text still says Tinycast.
+For a local ad-hoc signed build without the upstream signing identity, run:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
+  -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
+  -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- build
+open "build/DerivedData/Build/Products/Debug/Mycast.app"
+```
+
+Ad-hoc signatures may require renewed macOS privacy permissions after rebuilding. See [signing.md](signing.md)
+for a stable signing identity. The upstream Tinycast URL schemes and backup format remain in place.
+
+Use the **AppleDevelopment** configuration for Mycast's provisioned local Apple Intelligence build;
+the ordinary ad-hoc Debug command above cannot grant Private Cloud Compute access. Follow
+[Mycast Apple development signing](signing.md#mycast-apple-development-signing) for the exact build,
+profile checks, and current managed-entitlement limitation. Siri custom-tool preview development
+additionally needs Xcode 27.3 and macOS 27.3 for physical testing; the base app still supports macOS 26.
+
 ## Requirements
 
 - macOS 26 or later (Liquid Glass).
@@ -148,6 +172,9 @@ missing plural form, a stale entry, or a translation whose format specifiers dif
 ```sh
 ./Scripts/sync-strings.sh   # build, merge new UI strings into Localizable.xcstrings, then check it
 ```
+
+For concurrent work, set `TINYCAST_STRINGS_DERIVED_DATA` to a separate build directory (for example,
+`build/recording-strings`) so localization builds do not lock another task's Xcode database.
 
 `xcodebuild` extracts strings but never writes them back to the catalog — only a build in Xcode's IDE
 does — so run this after changing UI text, then translate what it added (Xcode's catalog editor, or

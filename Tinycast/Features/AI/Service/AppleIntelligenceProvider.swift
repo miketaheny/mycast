@@ -3,6 +3,7 @@ import Foundation
 
 /// The only provider with nothing to configure, so a first run may select it unasked.
 struct AppleIntelligenceProvider: AIProvider {
+    var outputTokenLimit: Int { AppleAIRoutingPolicy.localOutputTokens }
     /// The caller's, not a constant: the default filter refuses text the reader already wrote.
     let guardrails: SystemLanguageModel.Guardrails
 
@@ -38,6 +39,11 @@ struct AppleIntelligenceProvider: AIProvider {
                     let options = GenerationOptions(
                         maximumResponseTokens: min(
                             request.maxOutputTokens, AppleIntelligence.maxOutputTokens))
+                    continuation.yield(
+                        .usage(
+                            AIUsage(
+                                resolvedModel: .appleIntelligence,
+                                contextWindow: SystemLanguageModel.default.contextSize)))
                     var delta = AppleIntelligenceDelta()
                     for try await snapshot in session.streamResponse(to: prompt, options: options) {
                         try Task.checkCancellation()
@@ -48,10 +54,14 @@ struct AppleIntelligenceProvider: AIProvider {
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish()
-                } catch let error as LanguageModelSession.GenerationError {
-                    continuation.finish(throwing: Self.providerError(error))
                 } catch {
-                    continuation.finish(throwing: error)
+                    if #available(macOS 27.0, *) {
+                        continuation.finish(throwing: AppleModelError.providerError(error))
+                    } else if let failure = error as? LanguageModelSession.GenerationError {
+                        continuation.finish(throwing: Self.providerError(failure))
+                    } else {
+                        continuation.finish(throwing: error)
+                    }
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -89,14 +99,11 @@ struct AppleIntelligenceProvider: AIProvider {
     }
 
     /// Plain sentences: the only detail these carry is a `debugDescription` written for a log.
+    @available(macOS, introduced: 26.0, obsoleted: 27.0)
     static func providerError(_ error: LanguageModelSession.GenerationError) -> AIProviderError {
         switch error {
         case .exceededContextWindowSize:
-            return .responseFailed(
-                String(
-                    localized: """
-                        This conversation is longer than the on-device model can hold. Start a new chat.
-                        """))
+            return .contextWindowExceeded
         case .guardrailViolation, .refusal:
             return .responseFailed(String(localized: "Apple Intelligence declined to answer that."))
         case .unsupportedLanguageOrLocale:
