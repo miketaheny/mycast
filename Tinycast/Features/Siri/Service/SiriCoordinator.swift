@@ -1,4 +1,5 @@
 import AppIntents
+import CryptoKit
 import Observation
 
 @MainActor
@@ -8,13 +9,14 @@ final class SiriCoordinator {
     nonisolated let bundleIdentifier: String
     private(set) var indexError: String?
     private(set) var isIndexing = false
+    private var isStarted = false
     @ObservationIgnored var onRevoked: ((Set<SiriCategory>) -> Void)?
     private let provideRecords: @MainActor (SiriRecordKind) async throws -> [SiriRecord]
     private let performAction: @MainActor (SiriAction) async throws -> SiriActionResult
     private let featureEnabled: @MainActor (SiriCategory) -> Bool
     @ObservationIgnored private let index: any SiriIndexing
     @ObservationIgnored private var indexTask: Task<Void, Never>?
-    @ObservationIgnored private var indexed: [String: SiriRecord] = [:]
+    @ObservationIgnored private var indexed: [String: IndexEntry] = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var consentRevision = 0
     @ObservationIgnored private var clipConsentRevision = 0
@@ -38,12 +40,19 @@ final class SiriCoordinator {
     }
 
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        needsInitialPurge = true
         AppDependencyManager.shared.add(dependency: self)
         settings.onChange = { [weak self] in self?.invalidate() }
         invalidate()
     }
 
     func stop() {
+        guard isStarted else { return }
+        isStarted = false
+        consentRevision &+= 1
+        generation &+= 1
         indexTask?.cancel()
         for (_, task) in operations.values { task.cancel() }
         onRevoked?(Set(SiriCategory.allCases))
@@ -51,7 +60,7 @@ final class SiriCoordinator {
     }
 
     func allows(_ category: SiriCategory) -> Bool {
-        settings.allows(category) && featureEnabled(category)
+        isStarted && settings.allows(category) && featureEnabled(category)
     }
 
     func records(
@@ -88,7 +97,8 @@ final class SiriCoordinator {
         } onCancel: {
             task.cancel()
         }
-        if result.didCommit, revision != consentRevision || !allows(action.category) {
+        if result.didCommit,
+            Task.isCancelled || task.isCancelled || revision != consentRevision || !allows(action.category) {
             invalidate()
             return SiriActionResult(message: result.message, didCommit: true)
         }
@@ -103,6 +113,7 @@ final class SiriCoordinator {
     func waitForIndex() async { await indexTask?.value }
 
     func invalidate() {
+        guard isStarted else { return }
         let current = SiriCategory.allCases.map(allows)
         let clipsChanged = clipConsentRevision != settings.clipScopeRevision
         if consent != current || clipsChanged {
@@ -139,21 +150,21 @@ final class SiriCoordinator {
             try validate(revision)
             for kind in SiriRecordKind.allCases where kind.isContent && !allows(kind.category) {
                 try await index.purge(kind)
-                indexed = indexed.filter { $0.value.kind != kind }
+                indexed = indexed.filter { $0.value.record.kind != kind }
             }
             for kind in SiriRecordKind.allCases where kind.isContent && allows(kind.category) {
                 let fresh = try await provideRecords(kind)
                 try validate(revision)
-                let current = Dictionary(uniqueKeysWithValues: fresh.filter { $0.kind == kind }.map {
-                    ($0.scopedID(bundleIdentifier: bundleIdentifier), $0)
-                })
-                let stale = indexed.filter { $0.value.kind == kind && current[$0.key] == nil }
-                try await index.remove(Array(stale.values))
+                let current = try await Self.indexEntries(fresh, kind: kind, scope: bundleIdentifier)
+                try validate(revision)
+                let stale = indexed.filter { $0.value.record.kind == kind && current[$0.key] == nil }
+                try await index.remove(stale.values.map(\.record))
                 for key in stale.keys { indexed.removeValue(forKey: key) }
                 try validate(revision)
-                let changed = current.filter { indexed[$0.key] != $0.value }.map(\.value)
+                let changedIDs = Set(current.filter { indexed[$0.key] != $0.value }.map(\.key))
+                let changed = fresh.filter { changedIDs.contains($0.scopedID(bundleIdentifier: bundleIdentifier)) }
                 try await index.add(changed, kind: kind)
-                for record in changed { indexed[record.scopedID(bundleIdentifier: bundleIdentifier)] = record }
+                for id in changedIDs { indexed[id] = current[id] }
                 try validate(revision)
             }
             indexError = nil
@@ -174,6 +185,26 @@ final class SiriCoordinator {
     private func validate(_ revision: Int) throws {
         try Task.checkCancellation()
         guard revision == generation else { throw CancellationError() }
+    }
+
+    private struct IndexEntry: Equatable, Sendable {
+        var record: SiriRecord
+        let contentDigest: Data
+    }
+
+    @concurrent
+    private static func indexEntries(
+        _ records: [SiriRecord], kind: SiriRecordKind, scope: String
+    ) async throws -> [String: IndexEntry] {
+        var entries: [String: IndexEntry] = [:]
+        for record in records where record.kind == kind {
+            try Task.checkCancellation()
+            var metadata = record
+            metadata.text = ""
+            let digest = Data(SHA256.hash(data: Data(record.text.utf8)))
+            entries[record.scopedID(bundleIdentifier: scope)] = IndexEntry(record: metadata, contentDigest: digest)
+        }
+        return entries
     }
 
     private func unscoped(_ action: SiriAction) throws -> SiriAction {

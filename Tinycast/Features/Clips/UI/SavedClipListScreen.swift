@@ -148,9 +148,7 @@ struct SavedClipListScreen: PaletteScreen {
                     .frame(width: metrics.size.clipboardListWidth)
                 Rectangle().fill(Theme.Colors.separator).frame(width: Theme.Size.hairline)
                 SavedClipPreview(clip: clip(at: selection)).environment(coordinator)
-                    .siriContext(record: clip(at: selection).map {
-                        SiriRecord(id: $0.id.uuidString, kind: .clip, title: $0.title, text: $0.text)
-                    })
+                    .siriContext(record: clip(at: selection).flatMap(coordinator.siriRecord(for:)))
             }
         }
     }

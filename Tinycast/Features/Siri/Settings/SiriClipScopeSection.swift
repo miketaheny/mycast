@@ -5,6 +5,7 @@ struct SiriClipScopeSection: View {
     @Environment(SavedClipIntelligenceService.self) private var clips
     @State private var collections: [String] = []
     @State private var loadError: String?
+    @State private var reload = 0
 
     var body: some View {
         @Bindable var settings = siri.settings
@@ -24,15 +25,17 @@ struct SiriClipScopeSection: View {
                 }
             }
             Toggle("Index saved clip text and notes in Spotlight", isOn: $settings.indexClipBody)
-            Text("Only selected collections are available to Siri. Spotlight indexes clip metadata unless text indexing is enabled.")
+            Text("Only selected collections are available to Siri.")
+                .foregroundStyle(.secondary)
+            Text("Spotlight indexes clip metadata unless text indexing is enabled.")
                 .foregroundStyle(.secondary)
             if let loadError {
                 Text(loadError).foregroundStyle(Theme.Colors.destructive)
-                Button("Retry") { Task { await loadCollections() } }
+                Button("Retry") { reload &+= 1 }
             }
         }
         .disabled(!settings.enabled || !settings.shareClips)
-        .task { await loadCollections() }
+        .task(id: reload) { await loadCollections() }
     }
 
     private var availableCollections: [String] {

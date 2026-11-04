@@ -72,7 +72,11 @@ final class SiriContentService {
     }
 
     func noteIdentifier(_ id: NoteID) throws -> String {
-        let folder = core.notesStore.notesDirectory.standardizedFileURL.absoluteString
+        try noteIdentifier(id, directory: core.notesStore.notesDirectory)
+    }
+
+    private func noteIdentifier(_ id: NoteID, directory: URL) throws -> String {
+        let folder = directory.standardizedFileURL.absoluteString
         return try JSONEncoder().encode([folder, id.rawValue]).base64EncodedString()
     }
 
@@ -107,7 +111,7 @@ final class SiriContentService {
             try core.clipCoordinator.preview(uuid)
         case .recording:
             guard let uuid = UUID(uuidString: id) else { throw SiriFailure.staleReference }
-            try await core.notesCoordinator.showRecording(uuid)
+            try await core.notesCoordinator.showRecording(uuid) { core.siri.allows(.recordings) }
         case .application, .quicklink, .windowLayout, .appleShortcut:
             throw SiriFailure.unavailable
         }
@@ -117,11 +121,15 @@ final class SiriContentService {
     private func createNote(title: String, text: String, category: SiriCategory) async throws -> SiriRecord {
         guard core.settings.notesEnabled, core.siri.allows(category) else { throw SiriFailure.disabled }
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let id = await core.notesCoordinator.createNote(
+        guard let creation = await core.notesCoordinator.createNote(
             title: title.isEmpty ? String(localized: "Untitled") : title, text: text,
             permitsApply: { self.core.siri.allows(category) })
         else { throw SiriFailure.unavailable }
-        return SiriRecord(id: try noteIdentifier(id), kind: .note, title: core.notesStore.activeTitle, text: text)
+        let id = creation.document.id
+        let savedTitle = URL(fileURLWithPath: id.rawValue).deletingPathExtension().lastPathComponent
+        return SiriRecord(
+            id: try noteIdentifier(id, directory: creation.directory), kind: .note,
+            title: savedTitle, text: creation.document.source)
     }
 
     private func summarize(kind: SiriRecordKind, id: String) async throws -> SiriActionResult {
@@ -133,10 +141,12 @@ final class SiriContentService {
         }
         guard kind.isContent, core.settings.aiEnabled, core.settings.notesEnabled else { throw SiriFailure.unavailable }
         let source = try await find(kind: kind, id: id)
-        let selected = core.aiSettings.defaultModel ?? .appleIntelligence
-        let selection = selected.isAppleRoute ? selected : .appleIntelligence
+        let selected = core.aiSettings.defaultModel
+        let selection = selected ?? .appleIntelligence
         let revision = core.aiSettings.privateCloudRevision
-        let request = AIRequest(messages: [AIMessage(role: .user, text: source.text)])
+        let request = AIRequest(
+            instructions: NoteGenerationPolicy.synthesisInstructions,
+            messages: [AIMessage(role: .user, text: try NoteGenerationPolicy.source(transcript: source.text, notes: ""))])
         let resolved = try await AIProviderFactory.resolveAppleSelection(
             selection: selection, request: request, settings: core.aiSettings,
             workload: kind == .recording ? .recordingNotes : .textTransformation)
@@ -144,11 +154,12 @@ final class SiriContentService {
         let provider = try AIProviderFactory.make(
             selection: resolved, settings: core.aiSettings, subscription: core.chatGPTSubscription,
             installedAI: core.installedAI, guardrails: .permissiveContentTransformations)
+        core.showMessage(String(localized: "AI provider: \(resolved.appleRouteTitle)"))
         let summary = try await NoteGenerationService.generate(
             transcript: source.text, provider: provider,
             chunkByteLimit: AppleAIRoutingPolicy.chunkByteLimit(for: resolved))
         try Task.checkCancellation()
-        guard core.settings.aiEnabled, core.siri.allows(kind.category),
+        guard core.settings.aiEnabled, core.siri.allows(kind.category), core.aiSettings.defaultModel == selected,
             !resolved.isPrivateCloud || core.aiSettings.privateCloudRevision == revision
         else { throw CancellationError() }
         guard try await find(kind: kind, id: id) == source else { throw SiriFailure.staleReference }

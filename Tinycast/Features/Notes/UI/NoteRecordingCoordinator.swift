@@ -65,11 +65,11 @@ final class NoteRecordingCoordinator {
         return result
     }
 
-    func openRecording(_ id: UUID) async throws {
-        guard settings.notesEnabled, !stopping else { throw CancellationError() }
+    func openRecording(_ id: UUID, permitsApply: @MainActor () -> Bool = { true }) async throws {
+        guard settings.notesEnabled, !stopping, permitsApply() else { throw CancellationError() }
         let record = try await readRecording(id)
         try Task.checkCancellation()
-        guard settings.notesEnabled, !stopping else { throw CancellationError() }
+        guard settings.notesEnabled, !stopping, permitsApply() else { throw CancellationError() }
         if !recordings.contains(where: { $0.id == id }) { recordings.append(record.metadata) }
         playback.stop()
         cancelDetail()
@@ -200,10 +200,9 @@ final class NoteRecordingCoordinator {
         guard let record else {
             throw AIProviderError.unavailable(failure ?? String(localized: "Couldn’t save recording."))
         }
-        try Task.checkCancellation()
-        guard permitsAction() else { throw CancellationError() }
         if let failure = record.failure { throw AIProviderError.unavailable(failure) }
-        if settings.notesEnabled, models.isInstalled(settings.dictationModel), !models.transcribing {
+        if !Task.isCancelled, permitsAction(), settings.notesEnabled,
+            models.isInstalled(settings.dictationModel), !models.transcribing {
             run(String(localized: "Transcribing recording…")) { [self] in try await transcribe(record) }
         }
         return record

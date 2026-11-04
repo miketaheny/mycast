@@ -53,6 +53,12 @@ open with an `## Invariants` section; read it before changing anything in that a
 [updates](features/updates.md) ·
 [support](features/support.md)
 
+## Development plans
+
+[Recorded notes and Siri AI 27.3](ai/plans/2026-11-04-recorded-notes-siri.md) adapts Pensiv's plan to
+Mycast's existing Notes, dictation and AI services. It separates inspected implementation from planned
+work and physical acceptance; the feature docs above remain the authority for current behavior.
+
 ## Contributing
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md) covers the workflow — what to open, what to test, what a PR needs.

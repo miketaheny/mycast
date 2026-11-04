@@ -3,7 +3,8 @@ import FoundationModels
 import Security
 
 struct PrivateCloudComputeProvider: AIProvider {
-    let permit: @MainActor @Sendable () throws -> Void
+    var settings: AISettingsStore?
+    var consentRevision: Int = 0
 
     static func status() -> PrivateCloudComputeStatus {
         guard #available(macOS 27.0, *) else { return .requiresSystemUpdate }
@@ -11,7 +12,9 @@ struct PrivateCloudComputeProvider: AIProvider {
         let model = PrivateCloudComputeLanguageModel()
         switch model.availability {
         case .available:
-            return model.quotaUsage.isLimitReached ? .quotaReached : .available
+            let quota = model.quotaUsage
+            guard quota.isLimitReached else { return .available }
+            return quota.resetDate.map { .quotaReachedUntil($0) } ?? .quotaReached
         case .unavailable(.deviceNotEligible): return .deviceNotEligible
         case .unavailable(.systemNotReady): return .systemNotReady
         @unknown default: return .systemNotReady
@@ -47,7 +50,7 @@ struct PrivateCloudComputeProvider: AIProvider {
                         throw AIProviderError.unavailable(
                             PrivateCloudComputeStatus.requiresSystemUpdate.message)
                     }
-                    try await permit()
+                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
                     let status = Self.status()
                     guard status.isAvailable else { throw AIProviderError.unavailable(status.message) }
                     guard AppleAIRoutingPolicy.accepts(request) else {
@@ -61,12 +64,13 @@ struct PrivateCloudComputeProvider: AIProvider {
                         throw AIProviderError.responseFailed(
                             String(localized: "This request is too long. Shorten it or start a new chat."))
                     }
+                    let operation: @Sendable () async throws -> Void = {
                     let turn = AppleIntelligenceProvider.turn(for: request)
                     guard let prompt = turn.prompt else { throw AIProviderError.malformedResponse }
                     let model = PrivateCloudComputeLanguageModel()
                     let contextSize = try await model.contextSize
                     try Task.checkCancellation()
-                    try await permit()
+                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
                     let session = LanguageModelSession(model: model, transcript: turn.transcript)
                     let limit = min(request.maxOutputTokens, AIRequest.defaultMaxOutputTokens)
                     continuation.yield(
@@ -79,13 +83,19 @@ struct PrivateCloudComputeProvider: AIProvider {
                         to: prompt, options: GenerationOptions(maximumResponseTokens: limit))
                     {
                         try Task.checkCancellation()
-                        try await permit()
+                        if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
                         let text = delta.delta(from: snapshot.content)
                         if !text.isEmpty { continuation.yield(.text(text)) }
                     }
                     try Task.checkCancellation()
-                    try await permit()
+                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
                     continuation.yield(.finished)
+                    }
+                    if let settings {
+                        try await settings.withPrivateCloudConsent(revision: consentRevision, operation: operation)
+                    } else {
+                        try await operation()
+                    }
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish(throwing: CancellationError())
@@ -98,7 +108,7 @@ struct PrivateCloudComputeProvider: AIProvider {
     }
 
     static func verifyAccess() async throws {
-        let provider = PrivateCloudComputeProvider(permit: {})
+        let provider = PrivateCloudComputeProvider()
         var result = ""
         var finished = false
         for try await event in provider.stream(

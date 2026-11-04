@@ -179,7 +179,17 @@ run index calc-performance Tinycast/Features/Calculator/Model/*.swift
 run calendar-test          Tinycast/Features/Calendar/Model/*.swift \
                            Tinycast/Features/Calendar/UI/EventEditorSession.swift
 run saved-clips-test        Tinycast/Features/Clips/Model/*.swift \
-                           Tinycast/Features/Clips/Service/*.swift
+                           Tinycast/Features/Clips/Service/SavedClipAttachmentInput.swift \
+                           Tinycast/Features/Clips/Service/SavedClipRepository.swift \
+                           Tinycast/Features/Clips/Service/SavedClipStore.swift
+run clip-evidence-test      Tinycast/Features/Clips/Model/*.swift
+run clip-intelligence-test  Tinycast/Features/Clips/Model/*.swift \
+                           Tinycast/Features/Clips/Service/SavedClipAttachmentInput.swift \
+                           Tinycast/Features/Clips/Service/SavedClipRepository.swift \
+                           Tinycast/Features/Clips/Service/SavedClipStore.swift \
+                           Tinycast/Features/Clips/Service/SavedClipIntelligenceService.swift \
+                           Tinycast/Features/Siri/Model/*.swift \
+                           Tinycast/Features/Siri/Settings/SiriSettingsStore.swift
 run clipboard-test         Tinycast/Features/Clipboard/Model/ClipboardStore.swift \
                            Tinycast/Platform/Images/ImageDerivative.swift \
                            Tinycast/Features/Clipboard/Model/ClipboardFilter.swift \
@@ -873,7 +883,7 @@ run apple-intelligence-test Tinycast/Features/Settings/AppSettingsKey.swift \
 run apple-routing-test     Tinycast/Features/Settings/AppSettingsKey.swift \
                            Tinycast/Features/AI/Model/*.swift \
                            Tinycast/Features/AI/Settings/AISettingsStore.swift
-run siri-test              Tinycast/Features/Siri/Model/SiriRecord.swift \
+run siri-test              Tinycast/Features/Siri/Model/*.swift \
                            Tinycast/Features/Siri/Settings/SiriSettingsStore.swift \
                            Tinycast/Features/Siri/Service/SiriCoordinator.swift \
                            Tinycast/Features/Siri/Service/SiriSearchIndex.swift \

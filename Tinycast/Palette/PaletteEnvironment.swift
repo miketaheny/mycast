@@ -20,6 +20,7 @@ extension View {
             .environment(core.appIndex)
             .environment(core.clipboardStore)
             .environment(core.clipCoordinator)
+            .environment(core.clipIntelligence)
             .environment(core.siri)
             .environment(core.favorites)
             .environment(core.visibility)

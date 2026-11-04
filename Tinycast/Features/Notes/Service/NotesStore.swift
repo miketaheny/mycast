@@ -3,6 +3,12 @@ import Foundation
 @MainActor
 @Observable
 final class NotesStore {
+    struct Creation: Sendable {
+        let document: NoteDocument
+        let directory: URL
+        let selected: Bool
+    }
+
     enum Issue: Sendable {
         case load(NotesRepository.Failure)
         case save(NotesRepository.Failure)
@@ -171,30 +177,34 @@ final class NotesStore {
 
     func create(
         title: String, source: String, permitsApply: @MainActor () -> Bool
-    ) async -> Bool {
-        guard await flush(), permitsApply(), !Task.isCancelled else { return false }
+    ) async -> Creation? {
+        guard await flush(), permitsApply(), !Task.isCancelled else { return nil }
         let repository = repository
         let selectedID = activeID
         let revision = sourceRevision
         let epoch = editorEpoch
         let result = await detached {
-            let document = try repository.create(title: title, source: source)
-            return (document, try repository.list())
+            try repository.create(title: title, source: source)
         } recover: {
             repository.notesDirectory
         }
         switch result {
-        case .success(let payload):
-            guard repository.notesDirectory == notesDirectory else { return false }
-            summaries = payload.1
+        case .success(let document):
+            let saved = Creation(document: document, directory: repository.notesDirectory, selected: false)
+            let listing = await detached { try repository.listExisting() } recover: { repository.notesDirectory }
+            guard repository.notesDirectory == notesDirectory else { return saved }
+            switch listing {
+            case .success(let listed): summaries = listed
+            case .failure(let failure): publish(.load(failure)); return saved
+            }
             guard permitsApply(), !Task.isCancelled, selectedID == activeID,
                 revision == sourceRevision, epoch == editorEpoch, !isDirty
-            else { return false }
-            apply(payload.0, summaries: payload.1)
-            return true
+            else { return saved }
+            apply(document, summaries: summaries)
+            return Creation(document: document, directory: repository.notesDirectory, selected: true)
         case .failure(let failure):
             publish(.operation(failure))
-            return false
+            return nil
         }
     }
 

@@ -44,16 +44,92 @@ struct SiriTests {
     static var failures = 0
 
     static func expect(_ condition: @autoclosure () -> Bool, _ name: String) {
-        if condition() { passes += 1 }
-        else { failures += 1; print("FAIL: \(name)") }
+        if condition() { passes += 1 } else { failures += 1; print("FAIL: \(name)") }
     }
 
     static func main() async throws {
         identitiesAndArguments()
+        try await clipScopes()
+        clipEntityIndexing()
         try await queriesAndIndexing()
         try await cancellationAndCommittedWrites()
+        try await lifecycleAndCommittedCancellation()
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
+    }
+
+    static func clipEntityIndexing() {
+        var record = SiriRecord(id: "one", kind: .clip, title: "Reference", text: String(repeating: "x", count: 20_000))
+        record.keywords = ["research"]
+        record.clipMetadata = SiriClipMetadata(
+            collection: "Research", coverage: "Saved text", sourceURL: nil, kind: "text", indexBody: false)
+        let metadataOnly = SiriClipEntity(record: record, scope: "test")
+        expect(metadataOnly.attributeSet.textContent == "", "clip bodies are absent from metadata-only index")
+        expect(metadataOnly.attributeSet.keywords == ["research"], "metadata index retains clip tags")
+        expect(metadataOnly.collection == "Research", "entity carries collection identity")
+        expect(metadataOnly.coverage == "Saved text", "entity carries explicit coverage")
+        record.clipMetadata = SiriClipMetadata(
+            collection: "Research", coverage: "Saved text", sourceURL: nil, kind: "text", indexBody: true)
+        let discovery = SiriClipEntity(record: record, scope: "test", indexContent: true)
+        expect(discovery.attributeSet.textContent?.count == 16_000, "opt-in body indexing is bounded")
+        let result = SiriClipEntity(record: record, scope: "test")
+        expect(result.attributeSet.textContent == "", "ordinary entity results do not silently carry bodies")
+    }
+
+    static func clipScopes() async throws {
+        let suite = "mycast.siri-clips-test." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SiriSettingsStore(defaults: defaults)
+        expect(!settings.indexClipBody && !settings.shareAllClipCollections && settings.clipCollections.isEmpty,
+               "clip scope and body indexing default closed")
+        settings.enabled = true
+        settings.shareClips = true
+        expect(!settings.allowsClip(collection: "Research"), "category consent alone exposes no collection")
+        settings.setClipCollection("Research", shared: true)
+        expect(settings.allowsClip(collection: "Research"), "selected collection allowed")
+        expect(!settings.allowsClip(collection: "research"), "collection identity is exact")
+        expect(!settings.allowsClip(collection: ""), "unfiled clips require their own selection")
+        settings.setClipCollection("", shared: true)
+        expect(settings.allowsClip(collection: ""), "unfiled selection works")
+        let reloaded = SiriSettingsStore(defaults: defaults)
+        expect(reloaded.clipCollections == settings.clipCollections, "collection consent persists locally")
+        let revision = settings.clipScopeRevision
+        settings.shareClips = false
+        settings.shareClips = true
+        expect(settings.clipScopeRevision > revision, "disable and reenable invalidate in-flight clip work")
+        settings.shareAllClipCollections = true
+        expect(settings.allowsClip(collection: "Other"), "all collections requires explicit opt-in")
+        settings.shareAllClipCollections = false
+        let record = SiriRecord(id: "scoped", kind: .clip, title: "Scoped")
+        let index = SiriTestIndex()
+        let state = SiriTestOperation()
+        let siri = SiriCoordinator(settings: settings, bundleIdentifier: suite, records: { kind in
+            kind == .clip && settings.allowsClip(collection: "Research") ? [record] : []
+        }, perform: { _ in
+            state.began = true
+            do { try await Task.sleep(for: .seconds(30)) } catch { state.canceled = true; throw error }
+            return SiriActionResult(message: "unexpected")
+        }, featureEnabled: { _ in true }, index: index)
+        siri.start()
+        defer { siri.stop() }
+        await siri.waitForIndex()
+        expect(index.records[record.id] != nil, "selected clip is indexed")
+        let operation = Task {
+            try await siri.perform(.open(kind: .clip, id: record.scopedID(bundleIdentifier: suite)))
+        }
+        while !state.began { await Task.yield() }
+        settings.setClipCollection("Research", shared: false)
+        do {
+            _ = try await operation.value
+            expect(false, "scope change cancels pending clip operation")
+        } catch {
+            expect(state.canceled, "scope change cancels pending clip operation")
+        }
+        await siri.waitForIndex()
+        expect(index.records.isEmpty, "scope removal purges previously indexed clips")
+        let records = try await siri.records(kind: .clip, identifiers: [record.scopedID(bundleIdentifier: suite)])
+        expect(records.isEmpty, "stale clip identity cannot escape narrowed scope")
     }
 
     static func identitiesAndArguments() {
@@ -91,8 +167,12 @@ struct SiriTests {
         expect(!settings.enabled && !settings.shareNotes && !settings.shareClips && !settings.shareRecordings,
                "all permissions default off")
         expect(reads == 0, "disabled integration does not read authored content")
-        do { _ = try await siri.records(kind: .note); expect(false, "disabled query refused") }
-        catch SiriFailure.disabled { expect(true, "disabled query refused") }
+        do {
+            _ = try await siri.records(kind: .note)
+            expect(false, "disabled query refused")
+        } catch SiriFailure.disabled {
+            expect(true, "disabled query refused")
+        }
         settings.enabled = true
         settings.shareNotes = true
         await siri.waitForIndex()
@@ -144,8 +224,7 @@ struct SiriTests {
                 return SiriActionResult(message: "created", didCommit: true)
             }
             state.began = true
-            do { try await Task.sleep(for: .seconds(30)) }
-            catch { state.canceled = true; throw error }
+            do { try await Task.sleep(for: .seconds(30)) } catch { state.canceled = true; throw error }
             return SiriActionResult(message: "unexpected")
         }, featureEnabled: { _ in true }, index: index)
         state.invalidate = { [weak siri] in siri?.invalidate() }
@@ -155,13 +234,58 @@ struct SiriTests {
         let operation = Task { try await siri.perform(.createNote(title: "", text: "test")) }
         while !state.began { await Task.yield() }
         settings.shareNotes = false
-        do { _ = try await operation.value; expect(false, "revocation cancels operation") }
-        catch { expect(state.canceled, "revocation cancels the owned operation") }
+        do {
+            _ = try await operation.value
+            expect(false, "revocation cancels operation")
+        } catch {
+            expect(state.canceled, "revocation cancels the owned operation")
+        }
         settings.shareNotes = true
         await siri.waitForIndex()
         state.commit = true
         let result = try await siri.perform(.createNote(title: "", text: "test"))
         expect(result.didCommit, "content invalidation does not reject a committed mutation")
         await siri.waitForIndex()
+    }
+
+    static func lifecycleAndCommittedCancellation() async throws {
+        let suite = "mycast.siri-lifecycle-test." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SiriSettingsStore(defaults: defaults)
+        settings.enabled = true
+        settings.shareNotes = true
+        var began = false
+        var finish: CheckedContinuation<Void, Never>?
+        let record = SiriRecord(id: "created", kind: .note, title: "Private title", text: "Private text")
+        let siri = SiriCoordinator(settings: settings, bundleIdentifier: suite, records: { _ in [] }, perform: { _ in
+            began = true
+            await withCheckedContinuation { finish = $0 }
+            return SiriActionResult(message: "created", record: record, text: record.text, didCommit: true)
+        }, featureEnabled: { _ in true }, index: SiriTestIndex())
+        expect(!siri.allows(.notes), "not-started coordinator cannot expose content")
+        siri.start()
+        await siri.waitForIndex()
+        let operation = Task { try await siri.perform(.createNote(title: "", text: "test")) }
+        while !began { await Task.yield() }
+        operation.cancel()
+        finish?.resume()
+        let result = try await operation.value
+        expect(result.didCommit, "caller cancellation still acknowledges a committed write")
+        expect(result.record == nil && result.text == nil, "cancelled completion omits private output")
+        siri.stop()
+        expect(!siri.allows(.notes), "stopped coordinator cannot expose content")
+        do {
+            _ = try await siri.records(kind: .note)
+            expect(false, "stopped query refused")
+        } catch SiriFailure.disabled {
+            expect(true, "stopped query refused")
+        }
+        do {
+            _ = try await siri.perform(.createNote(title: "", text: "test"))
+            expect(false, "stopped mutation refused")
+        } catch SiriFailure.disabled {
+            expect(true, "stopped mutation refused")
+        }
     }
 }

@@ -82,28 +82,34 @@ final class SavedClipIntelligenceService {
             return SiriActionResult(message: String(localized: "Clip saved"), didCommit: true)
         }
         let status = saved.linkURL == nil
-            ? String(localized: "Saved text. No external content was fetched.")
-            : String(localized: "Link saved. The page has not been archived.")
+            ? String(localized: "Text saved.") + " " + String(localized: "No external content was fetched.")
+            : String(localized: "Link saved.") + " " + String(localized: "The page has not been archived.")
         return SiriActionResult(message: status, record: record(for: saved), didCommit: true)
     }
 
     func read(id: String) async throws -> String {
+        let revision = try permissionRevision()
         let clip = try await requireAllowed(rawID(id))
-        let packet = try await evidence(question: "", clips: [clip])
+        let packet = try await Self.evidence(question: "", clips: [clip])
+        guard try await requireAllowed(clip.id) == clip else { throw SavedClipError.staleClip }
+        try validate(revision)
         let contents = packet.passages.map { "[\($0.field.rawValue)] \($0.excerpt)" }.joined(separator: "\n\n")
         return [clip.title, coverageLabel(clip), contents, coverageSummary(packet)].joined(separator: "\n\n")
     }
 
     func ask(question: String, collection: String? = nil) async throws -> String {
+        let revision = try permissionRevision()
         guard !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw SavedClipError.emptyContent
         }
-        return try await answer(question: question, clips: permittedClips(collection: collection))
+        let clips = try await permittedClips(collection: collection)
+        return try await answer(question: question, clips: clips, revision: revision)
     }
 
     func summarize(id: String) async throws -> String {
+        let revision = try permissionRevision()
         let clip = try await requireAllowed(rawID(id))
-        return try await answer(question: "", clips: [clip])
+        return try await answer(question: "", clips: [clip], revision: revision)
     }
 
     func prepareOrganization(id: String, collection: String, tags: [String]) async throws -> String {
@@ -126,7 +132,8 @@ final class SavedClipIntelligenceService {
                 && settings.allowsClip(collection: original.collection)
                 && settings.allowsClip(collection: destination)
         })
-        return String(localized: "Organization draft opened. Review and save in Mycast to apply it.")
+        return String(localized: "Organization draft opened.") + " "
+            + String(localized: "Review and save in Mycast to apply it.")
     }
 
     private func permittedClips(collection: String? = nil) async throws -> [SavedClip] {
@@ -140,9 +147,12 @@ final class SavedClipIntelligenceService {
         }
     }
 
-    private func answer(question: String, clips: [SavedClip]) async throws -> String {
-        let revision = try permissionRevision()
-        let packet = try await evidence(question: question, clips: clips)
+    private func answer(question: String, clips: [SavedClip], revision: Int) async throws -> String {
+        try validate(revision)
+        let packet = try await Self.evidence(question: question, clips: clips)
+        let live = try await permittedClips()
+        try validate(revision)
+        guard clips.allSatisfy({ live.contains($0) }) else { throw SavedClipError.staleClip }
         guard !packet.passages.isEmpty else {
             return String(localized: "No matching saved evidence was found in the shared clips.")
         }
@@ -150,6 +160,7 @@ final class SavedClipIntelligenceService {
         let result = try await generate(packet)
         try validate(revision)
         let current = try await permittedClips()
+        try validate(revision)
         let citations = try packet.validateCitations(
             result.citations, clips: current, scope: ClipEvidenceScope(allowedClipIDs: Set(current.map(\.id))))
         guard !result.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -162,7 +173,7 @@ final class SavedClipIntelligenceService {
     }
 
     @concurrent
-    private func evidence(question: String, clips: [SavedClip]) async throws -> ClipEvidencePacket {
+    nonisolated private static func evidence(question: String, clips: [SavedClip]) async throws -> ClipEvidencePacket {
         try Task.checkCancellation()
         return try ClipEvidenceRetriever.retrieve(
             question: question, clips: clips, scope: ClipEvidenceScope(allowedClipIDs: Set(clips.map(\.id))),
@@ -198,8 +209,9 @@ final class SavedClipIntelligenceService {
 
     private func coverageSummary(_ packet: ClipEvidencePacket) -> String {
         let count = packet.coverage.includedClipCount
-        let summary = String(localized: "Evidence from \(count) shared clips. Only saved text and metadata were used.")
+        let summary = String(localized: "Evidence from \(count) shared clips.") + " "
+            + String(localized: "Only saved text and metadata were used.")
         return packet.coverage.hasOmissions
-            ? summary + " " + String(localized: "Some matching material was omitted to fit the answer budget.") : summary
+            ? summary + " " + String(localized: "Some saved material was omitted to fit the answer budget.") : summary
     }
 }

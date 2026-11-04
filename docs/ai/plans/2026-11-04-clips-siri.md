@@ -4,8 +4,10 @@ Date: 2026-11-04. Status: implementation authorized and in progress in the local
 acceptance evidence is recorded below. No commit, publication or release is authorized.
 
 This adapts Niffl's `Docs/SIRI_AI_27_3_PLAN.md`, read on 2026-11-04, to Mycast's local Saved Clips
-feature. The source checkout is `main` at `cc96c2dccaaaa78aafd642e33c840f1710af0032` plus existing
-uncommitted Clips, Siri, Notes, Apple Intelligence and launcher work. Preserve those changes.
+feature. Work began on `main` at `cc96c2dccaaaa78aafd642e33c840f1710af0032` plus existing local Clips,
+Siri, Notes, Apple Intelligence and launcher work. During implementation, another task checkpointed
+the shared checkout at `d0131a705766cb1308bb5c7a168fde9fab89c9b9`; remaining adaptation edits are local.
+This task did not create that commit. Preserve unrelated changes.
 The behavioral reference is [Saved Clips](../../features/clips.md); design choices are recorded in
 [scoped Clips assistance](../decisions/2026-11-04-scoped-clips-assistance.md).
 
@@ -59,8 +61,8 @@ Mycast's collection identity is its exact saved name, not a new invented UUID. T
 must preserve distinct names and expose ambiguity rather than guessing. Empty/unfiled collections
 require an explicit permitted destination under selected-collection scope.
 
-Organization is deliberately limited to one clip at a time. The existing editor provides visible
-title, tags, collection and favorite changes while preserving saved text, notes and attachments.
+Organization is deliberately limited to one clip at a time. Requests prepare visible collection and
+tag changes in the existing editor while preserving saved text, notes and attachments.
 There is no hidden Apply intent, bulk mutation, deletion, merge, archive request or export action.
 Pending proposals do not need a new durable proposal database: closing the draft or app discards
 the uncommitted review.
@@ -160,8 +162,19 @@ promise is established by this plan.
 
 At adaptation start on 2026-11-04, shared Siri entities, Find/Open/Save actions, a category-level
 sharing switch, Spotlight reconciliation and guarded onscreen context were already present as
-uncommitted work. Collection scope, evidence retrieval and the new read/Ask/review contracts were
-not yet validated. Implementation and check results must be updated here as they complete.
+uncommitted work. The adaptation adds selected-collection permissions, separate body-indexing
+consent, bounded passage retrieval and the read/Ask/review service contracts. Integration validation
+is still in progress.
+
+The shipped evidence models passed 43 standalone assertions on the synthetic corpus, including
+deep matches, a deciding phrase crossing a passage boundary, Unicode UTF-8 locator round trips,
+permission filtering, byte budgets, invalid citations and changed revisions. Empty read requests
+return bounded content; nonempty questions containing only stopwords return no evidence. These
+deterministic checks do not measure a model's answer quality or prove Siri routing.
+
+The first integration checks passed 69 persistence assertions, 36 clip-intelligence service
+assertions and 37 shared-Siri assertions. An ordinary Debug build completed; the final warning-free
+build, localization extraction, lint and combined repository suite are still being checked.
 
 The host reported macOS 27.0.1 build 26A434 and Xcode 27.1 build 27A9275, with a macOS 27.0 SDK.
 Xcode/macOS 27.3 preview compilation and physical Siri evaluation remain outstanding. The existing

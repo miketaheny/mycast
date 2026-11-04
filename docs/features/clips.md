@@ -18,6 +18,11 @@ palette and native editor, with its own library separate from automatic Clipboar
 - **One owner and one effect boundary.** `AppCore` owns `SavedClipStore` and `SavedClipCoordinator`.
   `Clips/Model/` contains Foundation-only values and search rules; filesystem and clipboard effects
   stay outside it.
+- **Siri access is explicit and scoped.** Sharing clips does not automatically share every collection.
+  Live collection permission and Trash state are checked before returning content; saved text never
+  grants permission to run an action or expand scope.
+- **Evidence describes saved content.** A URL is not an article archive, and a file is not an OCR result
+  or transcript. Model citations must resolve to retrieved, still-permitted clip revisions.
 
 ## Capture and editing
 
@@ -67,11 +72,52 @@ fragment; query parameters remain part of identity. Attachment identity uses its
 Trash participates in duplicate detection: restore the existing clip instead of capturing another
 copy. Failed duplicate capture never replaces its title, notes, tags or collection.
 
+## Siri, Shortcuts and Spotlight
+
+Settings → General → Siri controls Mycast's shared Siri integration. Enable Siri and Shortcuts,
+enable sharing saved clips, then select the collections to expose. The collection selection starts
+empty. **Share all clip collections** is a separate explicit choice; **Unfiled Clips** represents the
+empty collection name. Collection permissions use the exact stored names, even though ordinary
+palette search is case- and diacritic-insensitive.
+
+Spotlight indexes metadata for permitted clips by default. **Index saved clip text and notes in
+Spotlight** separately enables body indexing. These local permissions are excluded from settings
+imports and backups. Turning off access removes the affected searchable projection; opening a stale
+result still requires a fresh permitted clip. Attachments and Clipboard History are not indexed by
+this feature. Selecting collections here authorizes Siri to read their saved text when explicitly
+requested; the body-indexing switch controls Spotlight's stored body projection.
+
+The integration reuses Mycast's existing Find Clips, Preview Saved Clip and Save Text or Link actions.
+Preview opens the exact clip in Mycast without automatically opening its URL or attachment or copying
+its contents. Save accepts supplied text or a URL and an optional permitted collection. It does not
+read the clipboard, fetch a web page or capture a browser tab automatically. Duplicate saves return
+an existing permitted active clip without replacing its metadata; a conflicting trashed or excluded
+duplicate cannot be exposed through that response.
+
+Read Clip returns bounded saved text/notes and coverage. Ask Clips retrieves matching passages across
+permitted text and notes before packing an evidence budget; it does not take only the start of each
+clip. Answers include validated source excerpts and disclose omitted material. Retrieval is lexical,
+so a paraphrase with no shared terms can miss a relevant clip. A model or route failure is reported;
+it does not affect deterministic search or saving. Links and attachment-only clips carry coverage
+labels that prevent their metadata being mistaken for extracted article or file contents.
+
+Organization requests prepare one clip's collection and tags in the normal editor. The message in
+the editor identifies this as a review. Nothing persists until the user chooses Save; Escape leaves
+the existing clip unchanged. The draft retains the original record snapshot, so an intervening edit
+is refused instead of overwritten. Scope revocation also prevents the pending review from saving.
+There is no bulk Apply, delete, merge, export or extraction action.
+
+The source-level integration and its validation status are tracked in the
+[Clips Siri adaptation](../ai/plans/2026-11-04-clips-siri.md). The 27.3 custom-tool preview requires a
+compatible SDK, OS and development signing; an ordinary Debug build does not establish physical Siri
+discovery or routing acceptance.
+
 ## Storage, limits and recovery
 
 `AppCore` supplies `AppPaths.applicationSupport()/Clips` as the store root. For the Mycast Debug
 channel this is `~/Library/Application Support/com.mycast.app.dev/Clips/`; Release uses
-`com.mycast.app`. The feature reads its library on first use rather than scanning at app launch.
+`com.mycast.app`. The native feature reads its library on first use. Explicitly enabled Siri discovery
+also reads the library to reconcile its permitted searchable projection.
 
 | Path | Content |
 | --- | --- |
@@ -114,18 +160,23 @@ it is not a secret vault.
 | `Service/SavedClipRepository.swift` | Bounded file I/O, attachment copies, validation and atomic writes |
 | `Service/SavedClipStore.swift` | Observable records, serialized mutations and load/error state |
 | `Service/SavedClipAttachmentInput.swift` | Explicit selected-file or clipboard-data input |
+| `Model/ClipEvidence*.swift` | Scoped lexical passages, source revisions, coverage, byte budgets and citation validation |
+| `Service/SavedClipIntelligenceService.swift` | Live Siri scope, read/Ask, save status and organization review boundary |
 | `UI/SavedClipCoordinator.swift` | Capture, save/open/copy actions and palette navigation |
 | `UI/` screens, views and editor session | Existing palette list/preview/editor presentation |
 
 ## Scope and verification
 
 This is a native Mycast library inspired by Niffl's capture workflow. It does not read or modify a
-Niffl library and introduces no Niffl package, MCP connection, cloud synchronization, AI organization,
-web archiving, OCR or transcription.
+Niffl library and introduces no Niffl package, MCP connection, cloud synchronization, web archiving,
+OCR or transcription. The later Siri adaptation adds scoped assistance and one-clip organization
+review through Mycast's existing integration.
 
 The implementation decision is recorded in
-[local saved clips](../ai/decisions/2026-11-04-local-saved-clips.md). The regression checklist lives in
-[testing.md](../testing.md#saved-clips).
+[local saved clips](../ai/decisions/2026-11-04-local-saved-clips.md), with the later
+[scoped assistance decision](../ai/decisions/2026-11-04-scoped-clips-assistance.md). The capture
+regression checklist lives in [testing.md](../testing.md#saved-clips); new Siri contracts and their
+separate acceptance status live in the [adapted plan](../ai/plans/2026-11-04-clips-siri.md).
 
 Validation on 2026-11-04 used HEAD `cc96c2d` plus the Saved Clips changes and the existing Mycast
 branding in an isolated source snapshot, because unrelated work was changing the shared checkout:

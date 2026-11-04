@@ -27,13 +27,20 @@ struct SiriFindClipsIntent: AppIntent {
     static let title: LocalizedStringResource = "Find Clips in Mycast"
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
-    @Parameter(title: "Search") var query: String
+    @Parameter(title: "Search", description: "Words to find in saved clip titles, content, tags, or notes.")
+    var query: String
+    @Parameter(title: "Collection", description: "An optional shared collection to search.")
+    var collection: SiriClipCollectionEntity?
     @Dependency private var siri: SiriCoordinator
+    @Dependency private var clips: SavedClipIntelligenceService
 
     func perform() async throws -> some IntentResult & ReturnsValue<[SiriClipEntity]> & ShowsSnippetView {
-        let records = try await siri.records(kind: .clip, matching: query)
+        let name = try collection?.collectionName(scope: siri.bundleIdentifier)
+        let matches = try await clips.find(query: query, collection: name)
+        let records = Array(matches.prefix(20))
         return .result(value: records.map { SiriClipEntity(record: $0, scope: siri.bundleIdentifier) },
-                       view: SiriSearchResultView(titles: records.map(\.title)))
+                       view: SiriClipSearchResultView(
+                        records: records, total: matches.count, scope: siri.bundleIdentifier))
     }
 }
 
@@ -126,5 +133,3 @@ struct SiriOpenApplicationIntent: AppIntent {
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
-
-

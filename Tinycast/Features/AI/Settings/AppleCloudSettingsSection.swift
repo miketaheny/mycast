@@ -16,11 +16,14 @@ struct AppleCloudSettingsSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if settings.privateCloudEnabled {
-                Button(
-                    settings.isVerifyingPrivateCloud
-                        ? String(localized: "Verifying…") : String(localized: "Verify PCC Access")
-                ) {
+                Button {
                     settings.verifyPrivateCloud { try await PrivateCloudComputeProvider.verifyAccess() }
+                } label: {
+                    if settings.isVerifyingPrivateCloud {
+                        Text("Verifying…")
+                    } else {
+                        SettingsRowTitle(.aiPrivateCloud, "Verify PCC Access")
+                    }
                 }
                 .disabled(settings.isVerifyingPrivateCloud || !settings.privateCloudStatus().isAvailable)
                 if let message = settings.privateCloudVerificationMessage {

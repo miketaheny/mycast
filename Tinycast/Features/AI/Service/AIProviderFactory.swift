@@ -25,9 +25,7 @@ enum AIProviderFactory {
                     String(localized: "Private Cloud Compute is disabled in AI Settings."))
             }
             let revision = settings.privateCloudRevision
-            return PrivateCloudComputeProvider {
-                try settings.validatePrivateCloudConsent(revision: revision)
-            }
+            return PrivateCloudComputeProvider(settings: settings, consentRevision: revision)
         case .appleIntelligence:
             guard settings.isRouteEnabled(.appleIntelligence) else {
                 throw AIProviderError.unavailable(

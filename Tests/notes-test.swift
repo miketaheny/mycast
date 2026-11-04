@@ -182,7 +182,7 @@ struct NotesTests {
         let generatedID = try require(store.activeID)
         check(
             "generated notes are selected as a separate clean document",
-            created && generatedID != existing.id && store.source == "Generated summary" && !store.isDirty)
+            created?.selected == true && generatedID != existing.id && store.source == "Generated summary" && !store.isDirty)
         check(
             "creating generated notes flushes the prior draft without replacing it",
             try repository.load(existing.id).source == "Unsaved personal notes")
@@ -192,7 +192,7 @@ struct NotesTests {
         let denied = await store.create(title: "Denied", source: "Must not be saved", permitsApply: { false })
         check(
             "an initially rejected generated note creates nothing and keeps the draft",
-            try !denied && store.activeID == existing.id && store.source == "Draft before rejected generation"
+            try denied == nil && store.activeID == existing.id && store.source == "Draft before rejected generation"
                 && !repository.list().contains { $0.id.rawValue == "Denied.md" })
 
         var checks = 0
@@ -203,7 +203,8 @@ struct NotesTests {
         let savedID = NoteID(rawValue: "Superseded.md")
         check(
             "a result superseded during its write remains saved without switching the editor",
-            try !superseded && checks == 2 && store.activeID == existing.id
+            try superseded?.selected == false && superseded?.document.id == savedID
+                && superseded?.directory == repository.notesDirectory && checks == 2 && store.activeID == existing.id
                 && store.source == "Draft before rejected generation"
                 && store.summaries.contains { $0.id == savedID }
                 && repository.load(savedID).source == "Retained generated summary")
@@ -216,7 +217,7 @@ struct NotesTests {
         }
         check(
             "an edit at the apply boundary remains dirty and is not replaced by generated text",
-            !edited && checks == 2 && store.activeID == existing.id && store.isDirty
+            edited?.selected == false && checks == 2 && store.activeID == existing.id && store.isDirty
                 && store.source == "New edit made while generation was saving")
         check(
             "a generated result blocked by a new edit is still retained separately",
@@ -242,7 +243,7 @@ struct NotesTests {
         let earlyApplied = await cancelledBeforeWrite.value
         check(
             "cancellation before writing neither creates a note nor changes the editor",
-            try !earlyApplied && store.activeID == existing.id && store.source == "Keep this note"
+            try earlyApplied == nil && store.activeID == existing.id && store.source == "Keep this note"
                 && !repository.list().contains { $0.id.rawValue == "Cancelled early.md" })
 
         let cancelledAfterWrite = Task {
@@ -256,7 +257,8 @@ struct NotesTests {
         let lateApplied = await cancelledAfterWrite.value
         check(
             "cancellation after writing preserves both saved output and the active document",
-            try !lateApplied && store.activeID == existing.id && store.source == "Keep this note"
+            try lateApplied?.selected == false && lateApplied?.document.id.rawValue == "Cancelled late.md"
+                && store.activeID == existing.id && store.source == "Keep this note"
                 && repository.load(NoteID(rawValue: "Cancelled late.md")).source
                     == "Recoverable generated summary")
     }
@@ -276,7 +278,8 @@ struct NotesTests {
         let generatedID = try require(store.activeID)
         check(
             "generated notes use the current destination after a folder change",
-            try created && store.notesDirectory == second.notesDirectory
+            try created?.selected == true && created?.directory == second.notesDirectory
+                && store.notesDirectory == second.notesDirectory
                 && second.load(generatedID).source == "Current folder summary")
         check(
             "generation in a new folder preserves the old folder and its last draft",

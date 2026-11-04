@@ -21,7 +21,9 @@ struct ClipEvidencePacket: Equatable, Sendable {
         self.coverage = coverage
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        renderedEvidence = String(decoding: try encoder.encode(Payload(passages: passages, coverage: coverage)), as: UTF8.self)
+        let data = try encoder.encode(Payload(passages: passages, coverage: coverage))
+        guard let rendered = String(data: data, encoding: .utf8) else { throw ClipEvidenceError.invalidBudget }
+        renderedEvidence = rendered
     }
 
     func validateCitations(

@@ -19,7 +19,7 @@ struct GeneralSettingsView: View {
             }
 
             SpotlightSettingsSection()
-            SiriSettingsSection().environment(core.siri)
+            SiriSettingsSection().environment(core.siri).environment(core.clipIntelligence)
 
             Section {
                 Picker(selection: $settings.language) {

@@ -1,4 +1,5 @@
 import AppKit
+import AppIntents
 
 /// Single owner of every long-lived manager. Wired up once from the app delegate.
 @MainActor
@@ -76,6 +77,14 @@ final class AppCore {
         isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable },
         privateCloudStatus: { PrivateCloudComputeProvider.status() })
     let siriSettings = SiriSettingsStore()
+    @ObservationIgnored private(set) lazy var clipIntelligence = SavedClipIntelligenceService(
+        store: savedClips, settings: siriSettings,
+        bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.mycast.app.dev",
+        permits: { [unowned self] in siri.allows(.clips) },
+        generate: { [unowned self] packet in try await generateClipAnswer(packet) },
+        review: { [unowned self] original, draft, permit in
+            try clipCoordinator.reviewOrganization(original: original, draft: draft, permitsSave: permit)
+        })
     @ObservationIgnored private(set) lazy var siriContent: SiriContentService = SiriContentService(core: self)
     @ObservationIgnored private(set) lazy var siriLauncher: SiriLauncherService = SiriLauncherService(
         settings: settings, appIndex: appIndex, quicklinks: quicklinks, layouts: windowLayouts,
@@ -333,6 +342,8 @@ final class AppCore {
             notesCoordinator.applyEnabled()
             siri.onRevoked = { [weak self] in self?.siriContent.revoke($0) }
             siri.start()
+            let clipIntelligence = self.clipIntelligence
+            AppDependencyManager.shared.add(dependency: clipIntelligence)
             installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
             chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
             aiChatCoordinator.applyEnabled()

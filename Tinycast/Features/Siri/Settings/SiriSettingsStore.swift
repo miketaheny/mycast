@@ -7,9 +7,9 @@ final class SiriSettingsStore {
     private let defaults: UserDefaults
     var onChange: (() -> Void)?
     private(set) var clipScopeRevision = 0
-    var enabled: Bool { didSet { persist("siriEnabled", enabled, oldValue) } }
+    var enabled: Bool { didSet { persistClip("siriEnabled", enabled, oldValue) } }
     var shareNotes: Bool { didSet { persist("siriShareNotes", shareNotes, oldValue) } }
-    var shareClips: Bool { didSet { persist("siriShareClips", shareClips, oldValue) } }
+    var shareClips: Bool { didSet { persistClip("siriShareClips", shareClips, oldValue) } }
     var shareRecordings: Bool { didSet { persist("siriShareRecordings", shareRecordings, oldValue) } }
     var shareAllClipCollections: Bool {
         didSet { persistClip("siriShareAllClipCollections", shareAllClipCollections, oldValue) }
@@ -51,8 +51,7 @@ final class SiriSettingsStore {
 
     func setClipCollection(_ collection: String, shared: Bool) {
         var selected = Set(clipCollections)
-        if shared { selected.insert(collection) }
-        else { selected.remove(collection) }
+        if shared { selected.insert(collection) } else { selected.remove(collection) }
         clipCollections = selected.sorted()
     }
 

@@ -28,13 +28,20 @@ struct SiriSaveClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Save Text or Link as Clip in Mycast"
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Title", default: "") var name: String
-    @Parameter(title: "Text") var text: String
+    @Parameter(title: "Title", description: "An optional title for the saved clip.", default: "")
+    var name: String
+    @Parameter(title: "Text", description: "Supplied text or a URL; saving a link does not fetch its page.")
+    var text: String
+    @Parameter(title: "Collection", description: "An optional shared destination collection; otherwise Unfiled Clips.")
+    var collection: SiriClipCollectionEntity?
     @Dependency private var siri: SiriCoordinator
+    @Dependency private var clips: SavedClipIntelligenceService
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let result = try await siri.perform(.saveClip(title: name, text: text))
-        return .result(dialog: "\(result.message)",
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriClipEntity?> & ProvidesDialog & ShowsSnippetView {
+        let destination = try collection?.collectionName(scope: siri.bundleIdentifier) ?? ""
+        let result = try await clips.save(title: name, text: text, collection: destination)
+        let entity = result.record.map { SiriClipEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
@@ -99,13 +106,12 @@ struct SiriSummarizeClipIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize Clip in Mycast"
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Clip") var target: SiriClipEntity
-    @Dependency private var siri: SiriCoordinator
+    @Parameter(title: "Clip", description: "The saved clip to summarize using its retained content only.")
+    var target: SiriClipEntity
+    @Dependency private var clips: SavedClipIntelligenceService
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let result = try await siri.perform(.summarize(kind: .clip, id: target.id))
-        return .result(dialog: "\(result.message)",
-                       view: SiriResultView(message: result.message, title: result.record?.title))
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        .result(value: try await clips.summarize(id: target.id))
     }
 }
 
@@ -143,4 +149,3 @@ struct SiriGenerateRecapIntent: AppIntent {
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
-

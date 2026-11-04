@@ -14,6 +14,8 @@ struct NoteRecordingCoordinatorTests {
         try await testMetadataListingAndSelection()
         try await testIntentAuthorizationAndCancellation()
         try await testIntentCompletionMatchesCapture()
+        try await testIntentStopAcknowledgesRevokedCommit()
+        try await testIntentOpenRevalidatesPermission()
         try await testPrivateCloudConsentRevocation()
         print(failures == 0 ? "Recording coordinator tests passed" : "\(failures) tests failed")
         exit(failures == 0 ? 0 : 1)
@@ -271,6 +273,42 @@ struct NoteRecordingCoordinatorTests {
         check("PCC consent revocation rejects the late generated summary",
             saved.summary == baseline.summary && saved.summaryIsCurrent && saved.failure != nil)
         check("canceled PCC work does not invite an automatic cloud retry", !fixture.coordinator.canRetryPrivateCloud)
+        await fixture.coordinator.stop()
+    }
+
+    private static func testIntentStopAcknowledgesRevokedCommit() async throws {
+        let fixture = Fixture()
+        defer { fixture.removeFiles() }
+        let record = try await fixture.coordinator.startRecording(permitsAction: { true })
+        let gate = FixtureGate()
+        NoteAudioCapture.latest?.stopGate = gate
+        var allowed = true
+        let operation = Task { try await fixture.coordinator.stopRecording { allowed } }
+        await settle { gate.waiters == 1 }
+        allowed = false
+        operation.cancel()
+        gate.release()
+        let stopped = try await operation.value
+        check("a committed stop is acknowledged despite late cancellation or revocation",
+            try stopped.id == record.id && fixture.repository.load(stopped.id).status == .ready)
+        check("revoked stop does not start further processing", !fixture.coordinator.isBusy)
+        await fixture.coordinator.stop()
+    }
+
+    private static func testIntentOpenRevalidatesPermission() async throws {
+        let fixture = Fixture()
+        defer { fixture.removeFiles() }
+        let record = try fixture.seed()
+        var checks = 0
+        do {
+            try await fixture.coordinator.openRecording(record.id) {
+                checks += 1
+                return checks == 1
+            }
+            check("an open revoked while reading cannot succeed", false)
+        } catch is CancellationError {
+            check("revoked opening leaves the selected recording unchanged", fixture.coordinator.selectedID == nil)
+        }
         await fixture.coordinator.stop()
     }
 

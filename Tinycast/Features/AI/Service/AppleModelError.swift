@@ -11,8 +11,10 @@ enum AppleModelError {
                         String(
                             localized: "Private Cloud Compute could not connect. Retry or choose On This Mac."
                         ))
-                case .quotaLimitReached:
-                    return AIProviderError.unavailable(PrivateCloudComputeStatus.quotaReached.message)
+                case .quotaLimitReached(let quota):
+                    let status = quota.resetDate.map { PrivateCloudComputeStatus.quotaReachedUntil($0) }
+                        ?? .quotaReached
+                    return AIProviderError.unavailable(status.message)
                 case .serviceUnavailable:
                     return AIProviderError.unavailable(
                         String(localized: "Private Cloud Compute is temporarily unavailable. Retry later."))

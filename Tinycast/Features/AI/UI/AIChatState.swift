@@ -84,7 +84,9 @@ final class AIChatState {
     ) {
         let request = AIRequest(
             instructions: instructions,
-            messages: session.requestMessages(textBudget: contextBudget), webSearch: webSearch,
+            messages: session.requestMessages(
+                textBudget: session.model == .appleAutomatic ? Int.max : contextBudget),
+            webSearch: webSearch,
             conversationID: session.id)
         session.append(ChatMessage(role: .assistant, text: "", state: .streaming))
         isStreaming = true

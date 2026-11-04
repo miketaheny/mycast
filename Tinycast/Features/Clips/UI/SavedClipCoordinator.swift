@@ -35,6 +35,11 @@ final class SavedClipCoordinator {
 
     func requestFilterMenu() { filterMenuRequest += 1 }
 
+    func siriRecord(for clip: SavedClip) -> SiriRecord? {
+        guard !clip.isTrashed, core.siriSettings.allowsClip(collection: clip.collection) else { return nil }
+        return core.clipIntelligence.record(for: clip)
+    }
+
     func loadLibrary() async {
         guard !store.isLoaded else { return }
         do { try await store.load() } catch is CancellationError {

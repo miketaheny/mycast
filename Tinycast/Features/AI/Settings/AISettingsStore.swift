@@ -6,6 +6,7 @@ import Observation
 final class AISettingsStore {
     var privateCloudEnabled: Bool {
         didSet {
+            guard privateCloudEnabled != oldValue else { return }
             defaults.set(privateCloudEnabled, forKey: AppSettingsKey.aiPrivateCloudEnabled.rawValue)
             privateCloudRevision &+= 1
             if !privateCloudEnabled {
@@ -13,6 +14,7 @@ final class AISettingsStore {
                 verificationTask?.cancel()
                 verificationTask = nil
                 isVerifyingPrivateCloud = false
+                cancelPrivateCloudOperations()
             }
         }
     }
@@ -21,6 +23,7 @@ final class AISettingsStore {
     private(set) var isVerifyingPrivateCloud = false
     private(set) var privateCloudVerificationMessage: String?
     @ObservationIgnored private var verificationTask: Task<Void, Never>?
+    @ObservationIgnored private var privateCloudOperations: [UUID: @Sendable () -> Void] = [:]
     @ObservationIgnored let privateCloudStatus: @Sendable () -> PrivateCloudComputeStatus
 
     var canUsePrivateCloud: Bool {
@@ -28,8 +31,8 @@ final class AISettingsStore {
     }
 
     var canUseAppleAutomatic: Bool {
-        privateCloudEnabled && privateCloudVerified
-            && [.available, .quotaReached].contains(privateCloudStatus())
+        let status = privateCloudStatus()
+        return privateCloudEnabled && privateCloudVerified && (status.isAvailable || status.isQuotaReached)
     }
 
     func validatePrivateCloudConsent(revision: Int? = nil) throws {
@@ -54,6 +57,32 @@ final class AISettingsStore {
         verificationTask = nil
         isVerifyingPrivateCloud = false
         privateCloudVerified = false
+        cancelPrivateCloudOperations()
+    }
+
+    func withPrivateCloudConsent<Result: Sendable>(
+        revision: Int, operation: @escaping @Sendable () async throws -> Result
+    ) async throws -> Result {
+        try Task.checkCancellation()
+        try validatePrivateCloudConsent(revision: revision)
+        let id = UUID()
+        let task = Task { try await operation() }
+        privateCloudOperations[id] = { task.cancel() }
+        defer { privateCloudOperations[id] = nil }
+        let result = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        try Task.checkCancellation()
+        try validatePrivateCloudConsent(revision: revision)
+        return result
+    }
+
+    private func cancelPrivateCloudOperations() {
+        let cancellations = privateCloudOperations.values
+        privateCloudOperations = [:]
+        for cancel in cancellations { cancel() }
     }
 
     func verifyPrivateCloud(using verify: @escaping @Sendable () async throws -> Void) {

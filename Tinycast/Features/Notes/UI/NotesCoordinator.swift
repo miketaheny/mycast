@@ -106,27 +106,27 @@ final class NotesCoordinator {
 
     func createNote(
         title: String, text: String, permitsApply: @MainActor () -> Bool
-    ) async -> NoteID? {
+    ) async -> NotesStore.Creation? {
         guard settings.notesEnabled, permitsApply(), operationTask == nil else { return nil }
         let generation = presentationGeneration
         let created = await store.create(title: title, source: text) {
             settings.notesEnabled && permitsApply() && generation == presentationGeneration
         }
-        guard created, settings.notesEnabled, permitsApply(), !Task.isCancelled,
+        guard let created, created.selected, settings.notesEnabled, permitsApply(), !Task.isCancelled,
             generation == presentationGeneration
-        else { return nil }
+        else { return created }
         showsRecordings = false
         recordings.playback.stop()
         closeSwitcher(focusEditor: false)
         windowController.show(focusEditor: true)
-        return store.activeID
+        return created
     }
 
-    func showRecording(_ id: UUID) async throws {
-        guard settings.notesEnabled else { throw CancellationError() }
-        try await recordings.openRecording(id)
+    func showRecording(_ id: UUID, permitsApply: @MainActor () -> Bool = { true }) async throws {
+        guard settings.notesEnabled, permitsApply() else { throw CancellationError() }
+        try await recordings.openRecording(id, permitsApply: permitsApply)
         try Task.checkCancellation()
-        guard settings.notesEnabled else { throw CancellationError() }
+        guard settings.notesEnabled, permitsApply() else { throw CancellationError() }
         showsRecordings = true
         closeSwitcher(focusEditor: false)
         windowController.show(focusEditor: false)
@@ -149,7 +149,7 @@ final class NotesCoordinator {
                 guard let self else { return false }
                 return settings.notesEnabled && generation == presentationGeneration
             }
-            guard created, settings.notesEnabled, !Task.isCancelled,
+            guard created?.selected == true, settings.notesEnabled, !Task.isCancelled,
                 generation == presentationGeneration
             else { return }
             showsRecordings = false

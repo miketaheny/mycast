@@ -7,7 +7,9 @@ commands and global shortcuts can show, search, or extend the collection.
 The same window also holds [recorded notes](#recorded-notes): microphone recording or audio import,
 local transcription, playback, and explicitly requested AI notes. Mycast's current Notes experience
 is the interface authority; Pensiv supplies the capability reference. The implementation and storage
-decision is recorded in [Recorded notes](../ai/decisions/recorded-notes.md).
+decision is recorded in [Recorded notes](../ai/decisions/recorded-notes.md). The
+[Siri AI 27.3 plan](../ai/plans/2026-11-04-recorded-notes-siri.md) adapts Pensiv's discovery,
+named-recording and reviewable-recap workflow to these services and this window.
 
 ## Invariants
 

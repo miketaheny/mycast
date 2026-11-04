@@ -7,8 +7,16 @@ enum PrivateCloudComputeStatus: Equatable, Sendable {
     case deviceNotEligible
     case systemNotReady
     case quotaReached
+    case quotaReachedUntil(Date)
 
     var isAvailable: Bool { self == .available }
+
+    var isQuotaReached: Bool {
+        switch self {
+        case .quotaReached, .quotaReachedUntil: true
+        default: false
+        }
+    }
 
     var message: String {
         switch self {
@@ -26,6 +34,8 @@ enum PrivateCloudComputeStatus: Equatable, Sendable {
                 localized: "Private Cloud Compute is not ready. Check Apple Intelligence in System Settings.")
         case .quotaReached:
             String(localized: "Private Cloud Compute has reached its usage limit. Try again after it resets.")
+        case .quotaReachedUntil(let date):
+            String(localized: "Private Cloud Compute has reached its usage limit. It resets \(date.formatted()).")
         }
     }
 }

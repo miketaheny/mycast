@@ -319,5 +319,3 @@ struct SiriAppleShortcutQuery: EntityStringQuery {
         []
     }
 }
-
-
