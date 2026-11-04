@@ -21,6 +21,8 @@ struct NoteGenerationTests {
         try sourceBoundsRejectWithoutTruncation()
         try await shortSourceUsesOneSafeRequest()
         try await longSourceCoversEveryExcerpt()
+        try await cloudChunksPreserveSourceAfterOverflow()
+        try await persistentOverflowRemainsBounded()
         try await evidenceReductionRemainsBounded()
         try await failedStreamsDoNotBecomeNotes()
         await cancellationStopsFurtherRequests()
@@ -194,6 +196,45 @@ struct NoteGenerationTests {
             requests.allSatisfy { ($0.messages.first?.text.utf8.count ?? 0) < 3_100 },
             "reduction requests obey the same source budget")
         expect(requests.allSatisfy { $0.tools.isEmpty && !$0.webSearch }, "every reduction remains tool-free")
+    }
+
+    static func cloudChunksPreserveSourceAfterOverflow() async throws {
+        let transcript = String(repeating: "Decision and owner. ", count: 2_000) + "Final commitment."
+        let provider = FixtureProvider { request, index in
+            if index == 0 { throw AIProviderError.contextWindowExceeded }
+            if request.instructions == NoteGenerationPolicy.extractionInstructions {
+                return [.text("Retained evidence from part \(index)."), .finished]
+            }
+            return [.text("Complete recap."), .finished]
+        }
+        _ = try await NoteGenerationService.generate(
+            transcript: transcript, provider: provider, chunkByteLimit: 24_000,
+            extractionOutputTokens: 1_024, synthesisOutputTokens: 2_048)
+        let requests = provider.requests.withLock { $0 }
+        expect(requests[0].messages[0].text.utf8.count > 12_000, "PCC starts with its larger byte budget")
+        let retried = requests.dropFirst().filter { $0.instructions == NoteGenerationPolicy.extractionInstructions }
+        let reconstructed = retried.map { String($0.messages[0].text.split(separator: "\n", maxSplits: 1)[1]) }.joined()
+        let complete = try NoteGenerationPolicy.source(transcript: transcript, notes: "")
+        expect(reconstructed == complete,
+            "context overflow restarts from complete source without losing an excerpt")
+        expect(retried.allSatisfy { $0.messages[0].text.utf8.count <= 12_100 },
+            "context overflow halves extraction bytes before retry")
+        expect(requests.last?.instructions == NoteGenerationPolicy.synthesisInstructions,
+            "all retry evidence reaches final synthesis")
+        expect(retried.allSatisfy { $0.maxOutputTokens == 1_024 } && requests.last?.maxOutputTokens == 2_048,
+            "provider output budgets survive overflow retries")
+    }
+
+    static func persistentOverflowRemainsBounded() async throws {
+        let provider = FixtureProvider { _, _ in throw AIProviderError.contextWindowExceeded }
+        do {
+            _ = try await NoteGenerationService.generate(
+                transcript: "An unusually token-heavy request.", provider: provider, chunkByteLimit: 24_000)
+            expect(false, "persistent overflow must fail")
+        } catch AIProviderError.contextWindowExceeded {
+            expect(provider.requests.withLock { $0.count } == 8,
+                "overflow retries stop at the minimum chunk budget")
+        }
     }
 
     static func cancellationStopsFurtherRequests() async {

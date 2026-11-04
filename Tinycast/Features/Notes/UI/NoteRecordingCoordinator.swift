@@ -272,6 +272,7 @@ final class NoteRecordingCoordinator {
         let notes = includesOpenNote ? core.notesStore.source : ""
         let noteID = includesOpenNote ? core.notesStore.activeID : nil
         canRetryPrivateCloud = false
+        generationModel = nil
         run(String(localized: "Generating AI notes…")) { [self] in
             generating = true
             defer { generating = false }
@@ -285,15 +286,28 @@ final class NoteRecordingCoordinator {
                 instructions: NoteGenerationPolicy.synthesisInstructions,
                 messages: [AIMessage(role: .user, text: try NoteGenerationPolicy.source(
                     transcript: selected.transcript, notes: notes))])
-            let resolved = try await AIProviderFactory.resolveAppleSelection(
-                selection: selection, request: request, settings: core.aiSettings, workload: .recordingNotes)
+            let resolved: AIModelSelection
+            do {
+                resolved = try await AIProviderFactory.resolveAppleSelection(
+                    selection: selection, request: request, settings: core.aiSettings, workload: .recordingNotes)
+            } catch {
+                canRetryPrivateCloud = (selection.isPrivateCloud || selection == .appleAutomatic)
+                    && !(error is CancellationError)
+                throw error
+            }
             try Task.checkCancellation()
             guard settings.notesEnabled, settings.aiEnabled else { throw CancellationError() }
             generationModel = resolved.isPrivateCloud ? String(localized: "Private Cloud Compute")
                 : resolved.isOnDevice ? String(localized: "On This Mac") : resolved.model
-            let provider = try AIProviderFactory.make(
-                selection: resolved, settings: core.aiSettings, subscription: core.chatGPTSubscription,
-                installedAI: core.installedAI, guardrails: .permissiveContentTransformations)
+            let provider: any AIProvider
+            do {
+                provider = try AIProviderFactory.make(
+                    selection: resolved, settings: core.aiSettings, subscription: core.chatGPTSubscription,
+                    installedAI: core.installedAI, guardrails: .permissiveContentTransformations)
+            } catch {
+                canRetryPrivateCloud = resolved.isPrivateCloud && !(error is CancellationError)
+                throw error
+            }
             var record = selected
             record.status = .generating
             record.failure = nil
@@ -302,7 +316,9 @@ final class NoteRecordingCoordinator {
             do {
                 summary = try await NoteGenerationService.generate(
                     transcript: record.transcript, notes: notes, provider: provider,
-                    chunkByteLimit: AppleAIRoutingPolicy.chunkByteLimit(for: resolved)
+                    chunkByteLimit: AppleAIRoutingPolicy.chunkByteLimit(for: resolved),
+                    extractionOutputTokens: AppleAIRoutingPolicy.extractionOutputTokens(for: resolved),
+                    synthesisOutputTokens: AppleAIRoutingPolicy.synthesisOutputTokens(for: resolved)
                 ) { [weak self] completed, total in
                     self?.activity = String(localized: "Generating AI notes… \(completed)/\(total)")
                 }

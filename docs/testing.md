@@ -131,6 +131,9 @@ If a change touches anything in the right column, the harness on the left is man
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
 | `clipboard-test` | `Clipboard/Model/ClipboardStore.swift`, `ClipboardFilter.swift`, `ClipboardFileKind.swift`, the colour trio |
 | `saved-clips-test` | `Clips/Model/` and `Clips/Service/` — URL classification, tags/search/order, durable attachment copies, duplicate/stale-write rejection, recoverable Trash and corrupt-library preservation |
+| `clip-evidence-test` | Pure passage retrieval — deep matches, Unicode locators, permission filtering, exact evidence budgets, omissions and revision-validated citations |
+| `clip-intelligence-test` | Shipped Clips service with synthetic storage/model output — scoped read/Ask/save, stale and revoked evidence, duplicate identity and review without writes |
+| `siri-test` | Shared Siri settings, coordinator and entity indexing — default-deny scope, revocation, stale identities and explicit clip-body indexing |
 | `clipboard-coordinator-test` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects |
 | `clipboard-thumbnail-test` | `Platform/Images/ImageThumbnail.swift` copies against the real store — a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper |
 | `pasteboard-test` | `Clipboard/Service/ClipboardManager.swift` capture and `Paster.write` — what a Finder copy reads as, and what a file or image entry writes back |
@@ -628,6 +631,10 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - Display order is pinned first by pin time, then by name
 
 ### Saved Clips
+
+The [Clips Siri plan](ai/plans/2026-11-04-clips-siri.md#synthetic-physical-acceptance-matrix) defines the separate
+synthetic physical-device scenarios. Harnesses and compiled intent metadata do not establish Siri
+routing or model-answer quality; 27.3 preview acceptance requires its documented SDK and device gate.
 
 - Open **New Clip** before ever opening Search Clips. Save a multiline text draft with ⌘↵, reopen
   Search Clips and find it by a word in the body. Repeat after relaunch to check persistence

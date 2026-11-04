@@ -93,7 +93,7 @@ final class SavedClipIntelligenceService {
         let packet = try await Self.evidence(question: "", clips: [clip])
         guard try await requireAllowed(clip.id) == clip else { throw SavedClipError.staleClip }
         try validate(revision)
-        let contents = packet.passages.map { "[\($0.field.rawValue)] \($0.excerpt)" }.joined(separator: "\n\n")
+        let contents = packet.passages.map { "[\(fieldLabel($0.field))] \($0.excerpt)" }.joined(separator: "\n\n")
         return [clip.title, coverageLabel(clip), contents, coverageSummary(packet)].joined(separator: "\n\n")
     }
 
@@ -166,7 +166,7 @@ final class SavedClipIntelligenceService {
         guard !result.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             result.answer.utf8.count <= 8_192 else { throw SiriFailure.unavailable }
         let sources = citations.enumerated().map { offset, passage in
-            "[\(offset + 1)] \(passage.title) — \(passage.field.rawValue) @\(passage.utf8Offset)\n\(passage.excerpt)"
+            "[\(offset + 1)] \(passage.title) — \(fieldLabel(passage.field)) @\(passage.utf8Offset)\n\(passage.excerpt)"
         }.joined(separator: "\n\n")
         return [result.answer, String(localized: "Sources"), sources, coverageSummary(packet), result.route]
             .joined(separator: "\n\n")
@@ -197,6 +197,14 @@ final class SavedClipIntelligenceService {
         guard let raw = SiriRecord.rawID(scoped, kind: .clip, bundleIdentifier: bundleIdentifier),
             let id = UUID(uuidString: raw) else { throw SiriFailure.staleReference }
         return id
+    }
+
+    private func fieldLabel(_ field: ClipEvidencePassage.Field) -> String {
+        switch field {
+        case .text: String(localized: "Text")
+        case .notes: String(localized: "Notes")
+        case .metadata: String(localized: "Metadata")
+        }
     }
 
     private func coverageLabel(_ clip: SavedClip) -> String {

@@ -7,9 +7,10 @@ import SwiftUI
 #endif
 struct SiriFindNotesIntent: AppIntent {
     static let title: LocalizedStringResource = "Find Notes in Mycast"
+    static let description = IntentDescription("Find shared notes by words in their title or current text.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
-    @Parameter(title: "Search") var query: String
+    @Parameter(title: "Search", description: "Words to match in shared note titles or text.") var query: String
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ReturnsValue<[SiriNoteEntity]> & ShowsSnippetView {
@@ -50,9 +51,10 @@ struct SiriFindClipsIntent: AppIntent {
 #endif
 struct SiriFindRecordingsIntent: AppIntent {
     static let title: LocalizedStringResource = "Find Recordings in Mycast"
+    static let description = IntentDescription("Find shared recordings by words in their title or saved transcript.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
-    @Parameter(title: "Search") var query: String
+    @Parameter(title: "Search", description: "Words to match in recording titles or saved transcripts.") var query: String
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ReturnsValue<[SiriRecordingEntity]> & ShowsSnippetView {
@@ -68,9 +70,10 @@ struct SiriFindRecordingsIntent: AppIntent {
 #endif
 struct SiriOpenNoteIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Note in Mycast"
+    static let description = IntentDescription("Open the exact shared note in Mycast’s note editor.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Note") var target: SiriNoteEntity
+    @Parameter(title: "Note", description: "The shared note to open for reading or editing.") var target: SiriNoteEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -104,9 +107,10 @@ struct SiriOpenClipIntent: AppIntent {
 #endif
 struct SiriOpenRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Recording in Mycast"
+    static let description = IntentDescription("Open a shared recording in Mycast to review its audio, transcript, or recap.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Recording") var target: SiriRecordingEntity
+    @Parameter(title: "Recording", description: "The shared recording to open in Mycast.") var target: SiriRecordingEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -122,9 +126,10 @@ struct SiriOpenRecordingIntent: AppIntent {
 #endif
 struct SiriOpenApplicationIntent: AppIntent {
     static let title: LocalizedStringResource = "Launch Application in Mycast"
+    static let description = IntentDescription("Open the selected installed application, resolving duplicate names by identity.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Application") var target: SiriApplicationEntity
+    @Parameter(title: "Application", description: "The exact installed application to launch.") var target: SiriApplicationEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {

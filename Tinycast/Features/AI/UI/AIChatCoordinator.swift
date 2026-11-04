@@ -393,6 +393,12 @@ final class AIChatCoordinator {
         regenerate(in: chat)
     }
 
+    func retryPrivateCloud(in chat: AIChatState) {
+        guard !chat.isStreaming else { return }
+        chat.setModel(.privateCloudCompute)
+        regenerate(in: chat)
+    }
+
     func stopResponse(in chat: AIChatState) {
         chat.cancel()
     }

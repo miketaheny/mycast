@@ -50,7 +50,9 @@ struct PrivateCloudComputeProvider: AIProvider {
                         throw AIProviderError.unavailable(
                             PrivateCloudComputeStatus.requiresSystemUpdate.message)
                     }
-                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
+                    if let settings {
+                        try await settings.validatePrivateCloudConsent(revision: consentRevision)
+                    }
                     let status = Self.status()
                     guard status.isAvailable else { throw AIProviderError.unavailable(status.message) }
                     guard AppleAIRoutingPolicy.accepts(request) else {
@@ -65,34 +67,41 @@ struct PrivateCloudComputeProvider: AIProvider {
                             String(localized: "This request is too long. Shorten it or start a new chat."))
                     }
                     let operation: @Sendable () async throws -> Void = {
-                    let turn = AppleIntelligenceProvider.turn(for: request)
-                    guard let prompt = turn.prompt else { throw AIProviderError.malformedResponse }
-                    let model = PrivateCloudComputeLanguageModel()
-                    let contextSize = try await model.contextSize
-                    try Task.checkCancellation()
-                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
-                    let session = LanguageModelSession(model: model, transcript: turn.transcript)
-                    let limit = min(request.maxOutputTokens, AIRequest.defaultMaxOutputTokens)
-                    continuation.yield(
-                        .usage(
-                            AIUsage(
-                                resolvedModel: .privateCloudCompute,
-                                contextWindow: contextSize)))
-                    var delta = AppleIntelligenceDelta()
-                    for try await snapshot in session.streamResponse(
-                        to: prompt, options: GenerationOptions(maximumResponseTokens: limit))
-                    {
+                        let turn = AppleIntelligenceProvider.turn(for: request)
+                        guard let prompt = turn.prompt else { throw AIProviderError.malformedResponse }
+                        let model = PrivateCloudComputeLanguageModel()
+                        let contextSize = try await model.contextSize
                         try Task.checkCancellation()
-                        if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
-                        let text = delta.delta(from: snapshot.content)
-                        if !text.isEmpty { continuation.yield(.text(text)) }
-                    }
-                    try Task.checkCancellation()
-                    if let settings { try await settings.validatePrivateCloudConsent(revision: consentRevision) }
-                    continuation.yield(.finished)
+                        if let settings {
+                            try await settings.validatePrivateCloudConsent(revision: consentRevision)
+                        }
+                        let session = LanguageModelSession(model: model, transcript: turn.transcript)
+                        let limit = min(request.maxOutputTokens, AIRequest.defaultMaxOutputTokens)
+                        continuation.yield(
+                            .usage(
+                                AIUsage(
+                                    resolvedModel: .privateCloudCompute,
+                                    contextWindow: contextSize)))
+                        var delta = AppleIntelligenceDelta()
+                        for try await snapshot in session.streamResponse(
+                            to: prompt, options: GenerationOptions(maximumResponseTokens: limit))
+                        {
+                            try Task.checkCancellation()
+                            if let settings {
+                                try await settings.validatePrivateCloudConsent(revision: consentRevision)
+                            }
+                            let text = delta.delta(from: snapshot.content)
+                            if !text.isEmpty { continuation.yield(.text(text)) }
+                        }
+                        try Task.checkCancellation()
+                        if let settings {
+                            try await settings.validatePrivateCloudConsent(revision: consentRevision)
+                        }
+                        continuation.yield(.finished)
                     }
                     if let settings {
-                        try await settings.withPrivateCloudConsent(revision: consentRevision, operation: operation)
+                        try await settings.withPrivateCloudConsent(
+                            revision: consentRevision, operation: operation)
                     } else {
                         try await operation()
                     }

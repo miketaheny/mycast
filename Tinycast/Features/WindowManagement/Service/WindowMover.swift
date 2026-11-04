@@ -148,6 +148,22 @@ final class WindowMover {
     private struct FocusedWindow {
         let surface: Surface
         let key: WindowKey
+
+        var hasValidOwner: Bool {
+            switch (surface, key) {
+            case (.external(let application, let window), .external(let expected)):
+                var applicationPID: pid_t = 0
+                var windowPID: pid_t = 0
+                return AXUIElementGetPid(application, &applicationPID) == .success
+                    && AXUIElementGetPid(window, &windowPID) == .success
+                    && applicationPID == expected.pid && windowPID == expected.pid
+                    && NSRunningApplication(processIdentifier: expected.pid)?.isTerminated == false
+            case (.own(let window), .own(let expected)):
+                return ObjectIdentifier(window) == expected && window.isVisible
+            default:
+                return false
+            }
+        }
     }
 
     private typealias Resolver = (
@@ -256,6 +272,7 @@ final class WindowMover {
         defer { restoreEnhancedUI() }
 
         guard
+            focused.hasValidOwner,
             let applied = surface.write(
                 placement, current: current, canResize: canResize, canvas: canvas,
                 geometry: geometry)

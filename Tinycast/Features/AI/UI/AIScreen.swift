@@ -156,6 +156,7 @@ struct AIScreen: PaletteScreen {
                 onAppear: chatCoordinator.prepareForChat,
                 onChoose: { coordinator.send($0) },
                 onUseOnDevice: { chatCoordinator.useOnDevice(in: chat) },
+                onRetryPrivateCloud: { chatCoordinator.retryPrivateCloud(in: chat) },
                 onRegenerate: { coordinator.regenerate() }))
     }
 }
@@ -168,6 +169,7 @@ private struct AIChatView: View {
     let onAppear: () -> Void
     let onChoose: (String) -> Void
     let onUseOnDevice: () -> Void
+    let onRetryPrivateCloud: () -> Void
     let onRegenerate: () -> Void
 
     var body: some View {
@@ -187,6 +189,8 @@ private struct AIChatView: View {
                     surface: .palette,
                     onRegenerate: chat.isStreaming ? nil : onRegenerate,
                     onUseOnDevice: chat.session.model?.isAppleRoute == true ? onUseOnDevice : nil,
+                    onRetryPrivateCloud: chat.session.model?.isAppleRoute == true
+                        && chat.session.model?.isOnDevice == false ? onRetryPrivateCloud : nil,
                     onChoose: chat.isStreaming || !settings.choicesEnabled ? nil : onChoose)
             }
         }

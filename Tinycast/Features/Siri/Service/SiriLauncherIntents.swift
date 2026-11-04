@@ -20,11 +20,14 @@ extension SiriWindowPlacement: AppEnum {
 #endif
 struct SiriOpenQuicklinkIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Quicklink in Mycast"
+    static let description = IntentDescription("Open a configured quicklink using supplied arguments without reading clipboard or selected text.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Quicklink") var target: SiriQuicklinkEntity
-    @Parameter(title: "Argument names", default: []) var names: [String]
-    @Parameter(title: "Argument values", default: []) var values: [String]
+    @Parameter(title: "Quicklink", description: "The enabled quicklink configured in Mycast.") var target: SiriQuicklinkEntity
+    @Parameter(title: "Argument names", description: "The quicklink’s named arguments in value order.", default: [])
+    var names: [String]
+    @Parameter(title: "Argument values", description: "One supplied value for each argument name, in matching order.", default: [])
+    var values: [String]
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -40,10 +43,13 @@ struct SiriOpenQuicklinkIntent: AppIntent {
 #endif
 struct SiriPlaceWindowIntent: AppIntent {
     static let title: LocalizedStringResource = "Place Application Window with Mycast"
+    static let description = IntentDescription("Move a window belonging to the named application using Mycast’s window controls.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Application") var application: SiriApplicationEntity
-    @Parameter(title: "Placement") var placement: SiriWindowPlacement
+    @Parameter(title: "Application", description: "The installed application whose window should move.")
+    var application: SiriApplicationEntity
+    @Parameter(title: "Placement", description: "The requested window size, position, or display.")
+    var placement: SiriWindowPlacement
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -58,9 +64,10 @@ struct SiriPlaceWindowIntent: AppIntent {
 #endif
 struct SiriRunLayoutIntent: AppIntent {
     static let title: LocalizedStringResource = "Apply Window Layout with Mycast"
+    static let description = IntentDescription("Apply an existing saved window layout and report any partial completion.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Window layout") var target: SiriWindowLayoutEntity
+    @Parameter(title: "Window layout", description: "The existing layout saved in Mycast.") var target: SiriWindowLayoutEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -75,9 +82,11 @@ struct SiriRunLayoutIntent: AppIntent {
 #endif
 struct SiriRunShortcutIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Apple Shortcut with Mycast"
+    static let description = IntentDescription("Run a shortcut from the current user’s Shortcuts library and wait for its result.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Apple Shortcut") var target: SiriAppleShortcutEntity
+    @Parameter(title: "Apple Shortcut", description: "The saved Apple Shortcut to run, preserving its own permission prompts.")
+    var target: SiriAppleShortcutEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {

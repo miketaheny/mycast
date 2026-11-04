@@ -29,11 +29,11 @@ struct AppleAutomaticProvider: AIProvider {
                             : request.maxOutputTokens,
                         webSearch: false, tools: [], conversationID: request.conversationID)
                     try await settings.withPrivateCloudConsent(revision: revision) {
-                    for try await event in provider.stream(prepared) {
-                        try Task.checkCancellation()
-                        try await settings.validatePrivateCloudConsent(revision: revision)
-                        continuation.yield(event)
-                    }
+                        for try await event in provider.stream(prepared) {
+                            try Task.checkCancellation()
+                            try await settings.validatePrivateCloudConsent(revision: revision)
+                            continuation.yield(event)
+                        }
                     }
                     continuation.finish()
                 } catch {

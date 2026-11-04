@@ -778,6 +778,7 @@
 		D7293913917ABBCD527EB615 /* CalcToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F2E06B7C8613EB3096B94B /* CalcToken.swift */; };
 		D736A0FE574A343AA0FD3911 /* AppIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E58EBB08450BA3426DF0565 /* AppIndex.swift */; };
 		D7C49F8AC18CB80B58E4FEAA /* RoomLayoutKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B8982F3CFB63CAAB0520E3 /* RoomLayoutKind.swift */; };
+		D85CCAE71C330DEE54E8B6E1 /* SiriReadNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36642AD509A552DD748F9F28 /* SiriReadNoteIntent.swift */; };
 		D8610D40FA5D3043100ED232 /* NoteRecordingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0C33C51FB6B458C4B440C2 /* NoteRecordingsView.swift */; };
 		D9113113F828FD6983715D6B /* UninstallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F2B0F5FDD503E6BB739A47 /* UninstallView.swift */; };
 		D929CEAC227F3C88BBC134BF /* AIModelMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 539938F5D4D2AFEE587113D3 /* AIModelMenu.swift */; };
@@ -1163,6 +1164,7 @@
 		3514AC5995904AFF15855E68 /* DictationTokenizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationTokenizer.swift; sourceTree = "<group>"; };
 		357431B54BF1A72C7E9FD24A /* ExtensionVersionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionVersionStore.swift; sourceTree = "<group>"; };
 		364BEC0805A8F5C39444EAF5 /* SettingsNavigationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsNavigationState.swift; sourceTree = "<group>"; };
+		36642AD509A552DD748F9F28 /* SiriReadNoteIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriReadNoteIntent.swift; sourceTree = "<group>"; };
 		369115AB459927FE90BCBEB5 /* WindowSwitchScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSwitchScreen.swift; sourceTree = "<group>"; };
 		36B6DAC3B9FF387367C3FAB4 /* UninstallSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallSession.swift; sourceTree = "<group>"; };
 		36C6775BBA0FC6F134296606 /* ImageThumbnail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageThumbnail.swift; sourceTree = "<group>"; };
@@ -2317,6 +2319,7 @@
 				84E8BE03FEB9361DAF6183BD /* SiriLauncherService.swift */,
 				77D9C6DD51423D1940DE53FA /* SiriPrepareClipOrganizationIntent.swift */,
 				44C16F7DE77E9715C1AE0573 /* SiriReadClipIntent.swift */,
+				36642AD509A552DD748F9F28 /* SiriReadNoteIntent.swift */,
 				1CAB5D92E6A8520307AE3098 /* SiriSearchIndex.swift */,
 			);
 			path = Service;
@@ -5047,6 +5050,7 @@
 				5DB612F170E8DD337A52A67C /* SiriLauncherService.swift in Sources */,
 				4B96439AE8564C29C62B2653 /* SiriPrepareClipOrganizationIntent.swift in Sources */,
 				9215E86517F6F8C9F7EA9152 /* SiriReadClipIntent.swift in Sources */,
+				D85CCAE71C330DEE54E8B6E1 /* SiriReadNoteIntent.swift in Sources */,
 				B68DDF4F6C9E61CC8E2AC864 /* SiriRecord.swift in Sources */,
 				38C40476BAC383FC4BE10AF0 /* SiriResultView.swift in Sources */,
 				F1E4388C40D5138F11ECCFA8 /* SiriSearchIndex.swift in Sources */,

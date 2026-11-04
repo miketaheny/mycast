@@ -153,19 +153,24 @@ struct SiriApplicationEntity: IndexedEntity {
     static let defaultQuery = SiriApplicationQuery()
     let id: String
     @Property(title: "Title") var title: String
+    @Property(title: "Location") var location: String
     private let indexedText: String
 
     init(record: SiriRecord, scope: String, indexContent: Bool = false) {
         id = record.scopedID(bundleIdentifier: scope)
         indexedText = indexContent ? record.text : ""
         title = record.title
+        location = record.id
     }
 
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(location)")
+    }
 
     var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
         attributes.title = title
+        attributes.contentDescription = location
         attributes.textContent = indexedText
         return attributes
     }

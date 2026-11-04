@@ -454,6 +454,8 @@ struct AIRequest {
 enum AppleAIRoutingPolicy {
     enum Workload { case recordingNotes }
     static func chunkByteLimit(for selection: FixtureSelection) -> Int { selection.isPrivateCloud ? 24_000 : 3_000 }
+    static func extractionOutputTokens(for selection: FixtureSelection) -> Int { 512 }
+    static func synthesisOutputTokens(for selection: FixtureSelection) -> Int { 1_024 }
 }
 
 @MainActor
@@ -496,13 +498,16 @@ final class FixtureSettingsCoordinator {
 
 enum AIProviderError: Error { case unavailable(String) }
 
+protocol AIProvider {}
+struct FixtureProvider: AIProvider {}
+
 @MainActor
 enum AIProviderFactory {
     enum Guardrails { case permissiveContentTransformations }
     static func make(
         selection: FixtureSelection, settings: FixtureAISettings, subscription: Int,
         installedAI: Int, guardrails: Guardrails
-    ) throws -> Int { 0 }
+    ) throws -> FixtureProvider { FixtureProvider() }
     static func resolveAppleSelection(
         selection: FixtureSelection, request: AIRequest, settings: FixtureAISettings,
         workload: AppleAIRoutingPolicy.Workload
@@ -513,8 +518,9 @@ enum AIProviderFactory {
 enum NoteGenerationService {
     static var gate: FixtureGate?
     static func generate(
-        transcript: String, notes: String, provider: Int,
+        transcript: String, notes: String, provider: any AIProvider,
         chunkByteLimit: Int = 3_000,
+        extractionOutputTokens: Int = 512, synthesisOutputTokens: Int = 1_024,
         onProgress: @MainActor @Sendable (Int, Int) -> Void
     ) async throws -> String {
         await gate?.wait()

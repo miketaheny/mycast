@@ -81,13 +81,15 @@ empty collection name. Collection permissions use the exact stored names, even t
 palette search is case- and diacritic-insensitive.
 
 Spotlight indexes metadata for permitted clips by default. **Index saved clip text and notes in
-Spotlight** separately enables body indexing. These local permissions are excluded from settings
-imports and backups. Turning off access removes the affected searchable projection; opening a stale
+Spotlight** separately enables a body projection capped at 16,000 characters per clip. Siri's bounded
+passage retrieval can still find saved text beyond that Spotlight excerpt. These local permissions
+are excluded from settings imports and backups. Turning off access removes the affected searchable projection; opening a stale
 result still requires a fresh permitted clip. Attachments and Clipboard History are not indexed by
 this feature. Selecting collections here authorizes Siri to read their saved text when explicitly
 requested; the body-indexing switch controls Spotlight's stored body projection.
 
 The integration reuses Mycast's existing Find Clips, Preview Saved Clip and Save Text or Link actions.
+Find returns up to 20 entities; its compact result snippet previews at most five.
 Preview opens the exact clip in Mycast without automatically opening its URL or attachment or copying
 its contents. Save accepts supplied text or a URL and an optional permitted collection. It does not
 read the clipboard, fetch a web page or capture a browser tab automatically. Duplicate saves return

@@ -87,6 +87,9 @@ struct AIChatDetailView: View {
                 onRegenerate: chat.isStreaming ? nil : { coordinator.regenerate(in: chat) },
                 onUseOnDevice: coordinator.model(for: chat)?.isAppleRoute == true
                     ? { coordinator.useOnDevice(in: chat) } : nil,
+                onRetryPrivateCloud: coordinator.model(for: chat)?.isAppleRoute == true
+                    && coordinator.model(for: chat)?.isOnDevice == false
+                    ? { coordinator.retryPrivateCloud(in: chat) } : nil,
                 find: find.isSearching
                     ? ChatFindHighlight(
                         query: find.needle, matches: Set(occurrences.map(\.messageID)),

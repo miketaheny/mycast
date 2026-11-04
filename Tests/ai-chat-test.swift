@@ -55,6 +55,7 @@ struct AIChatTests {
         transcriptsExportAndDropOnlyATrailingReply()
         await regenerateAsksTheSameQuestionAgain()
         await requestsIdentifyTheirConversation()
+        await automaticReceivesCompleteHistoryBeforeRouting()
         await aConversationIsLiveOnOneSurfaceAtATime()
         await theWindowFollowsTheOpenPolicy()
         await everyStateReportsAFinishedReply()
@@ -1371,6 +1372,27 @@ extension AIChatTests {
         expect(AIRequest(messages: []).conversationID == nil, "standalone generations have no chat context")
     }
 
+    static func automaticReceivesCompleteHistoryBeforeRouting() async {
+        let (store, directory) = temporaryStore("automatic-complete-request")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = String(repeating: "source ", count: 16_000)
+        let prior = ChatSession(
+            messages: [
+                ChatMessage(role: .user, text: first),
+                ChatMessage(role: .assistant, text: "Prior response")
+            ], model: .appleAutomatic)
+        store.save(prior)
+        let chat = AIChatState(history: store)
+        expect(chat.open(id: prior.id), "Automatic chat fixture opens")
+        let provider = ScriptedProvider(rounds: [[.text("Done"), .finished]])
+        chat.send("Summarize all of it", using: provider, model: .appleAutomatic, contextBudget: 6_000)
+        await settle(chat)
+        expect(
+            provider.requests.first?.messages.first?.text == first,
+            "Automatic sees the complete source before applying a provider-specific history budget")
+        expect(provider.requests.first?.messages.count == 3, "Automatic preserves the newest question too")
+    }
+
     /// Naming hangs off this hook, so a state made after it is set must be told too.
     static func everyStateReportsAFinishedReply() async {
         let (store, directory) = temporaryStore("finished")
@@ -1798,14 +1820,20 @@ extension AIChatTests {
         let (store, directory) = temporaryStore("usage")
         defer { try? FileManager.default.removeItem(at: directory) }
         let reported = AIUsage(
-            resolvedModel: .privateCloudCompute, inputTokens: 10, outputTokens: 59, cachedInputTokens: 6_401, reasoningTokens: 51,
+            resolvedModel: .privateCloudCompute, inputTokens: 10, outputTokens: 59, cachedInputTokens: 6_401,
+            reasoningTokens: 51,
             contextWindow: 200_000, costUSD: 0.0009)
         let chat = AIChatState(history: store)
         var counts = reported
         counts.resolvedModel = nil
-        chat.send("Hi", using: ScriptedProvider(rounds: [[
-            .usage(AIUsage(resolvedModel: .privateCloudCompute)), .text("Yo"), .usage(counts), .finished
-        ]]))
+        chat.send(
+            "Hi",
+            using: ScriptedProvider(rounds: [
+                [
+                    .usage(AIUsage(resolvedModel: .privateCloudCompute)), .text("Yo"), .usage(counts),
+                    .finished
+                ]
+            ]))
         await settle(chat)
         expect(chat.usage == reported, "the reply carries what its route reported")
         expect(reported.contextTokens == 6_470, "the context counts cached prompt tokens too")

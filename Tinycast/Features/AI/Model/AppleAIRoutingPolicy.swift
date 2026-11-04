@@ -30,6 +30,14 @@ enum AppleAIRoutingPolicy {
         selection == .privateCloudCompute ? 24_000 : 3_000
     }
 
+    static func extractionOutputTokens(for selection: AIModelSelection) -> Int {
+        selection == .privateCloudCompute ? 1_024 : 512
+    }
+
+    static func synthesisOutputTokens(for selection: AIModelSelection) -> Int {
+        selection == .privateCloudCompute ? 2_048 : 1_024
+    }
+
     static func accepts(_ request: AIRequest) -> Bool {
         !request.webSearch && request.tools.isEmpty
             && request.messages.allSatisfy {

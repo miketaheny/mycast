@@ -35,7 +35,9 @@ enum PrivateCloudComputeStatus: Equatable, Sendable {
         case .quotaReached:
             String(localized: "Private Cloud Compute has reached its usage limit. Try again after it resets.")
         case .quotaReachedUntil(let date):
-            String(localized: "Private Cloud Compute has reached its usage limit. It resets \(date.formatted()).")
+            String(
+                localized: "Private Cloud Compute has reached its usage limit. It resets \(date.formatted())."
+            )
         }
     }
 }

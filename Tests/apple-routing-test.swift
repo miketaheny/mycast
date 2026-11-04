@@ -73,6 +73,82 @@ struct AppleRoutingTests {
         expect(
             relaunched.privateCloudEnabled && !relaunched.privateCloudVerified,
             "Consent persists, runtime verification does not")
+        expect(
+            AppleAIRoutingPolicy.chunkByteLimit(for: .privateCloudCompute) == 24_000
+                && AppleAIRoutingPolicy.extractionOutputTokens(for: .privateCloudCompute) == 1_024
+                && AppleAIRoutingPolicy.synthesisOutputTokens(for: .privateCloudCompute) == 2_048,
+            "PCC note budgets preserve room for complete evidence and synthesis")
+        expect(
+            AppleAIRoutingPolicy.chunkByteLimit(for: .appleIntelligence) == 3_000
+                && AppleAIRoutingPolicy.synthesisOutputTokens(for: .appleIntelligence) == 1_024,
+            "On-device note budgets remain bounded")
+        try await revocationCancelsPendingWork(settings)
+        try await callerCancellationReachesWork(settings)
+        try await revokedVerificationCannotRestoreAccess(settings)
         print("\(checks) passed")
+    }
+
+    static func revocationCancelsPendingWork(_ settings: AISettingsStore) async throws {
+        settings.verifyPrivateCloud(using: {})
+        while settings.isVerifyingPrivateCloud { await Task.yield() }
+        let probe = CancellationProbe()
+        let revision = settings.privateCloudRevision
+        let task = Task {
+            try await settings.withPrivateCloudConsent(revision: revision) {
+                await probe.wait()
+                try Task.checkCancellation()
+            }
+        }
+        while !probe.started { await Task.yield() }
+        settings.privateCloudEnabled = false
+        do {
+            try await task.value
+            fatalError("Revoked work must not complete")
+        } catch { checks += 1 }
+        expect(probe.cancelled, "Revocation interrupts work before another provider event arrives")
+        settings.privateCloudEnabled = true
+    }
+
+    static func callerCancellationReachesWork(_ settings: AISettingsStore) async throws {
+        settings.verifyPrivateCloud(using: {})
+        while settings.isVerifyingPrivateCloud { await Task.yield() }
+        let probe = CancellationProbe()
+        let revision = settings.privateCloudRevision
+        let task = Task {
+            try await settings.withPrivateCloudConsent(revision: revision) {
+                await probe.wait()
+                try Task.checkCancellation()
+            }
+        }
+        while !probe.started { await Task.yield() }
+        task.cancel()
+        do {
+            try await task.value
+            fatalError("Caller cancellation must fail the request")
+        } catch { checks += 1 }
+        expect(probe.cancelled, "Stopping a generation cancels its registered provider operation")
+        expect(settings.privateCloudVerified, "Stopping one request does not revoke consent")
+    }
+
+    static func revokedVerificationCannotRestoreAccess(_ settings: AISettingsStore) async throws {
+        let probe = CancellationProbe()
+        settings.verifyPrivateCloud { await probe.wait() }
+        while !probe.started { await Task.yield() }
+        settings.privateCloudEnabled = false
+        while !probe.cancelled { await Task.yield() }
+        await Task.yield()
+        expect(!settings.privateCloudVerified, "A late successful check cannot restore revoked access")
+        expect(!settings.isVerifyingPrivateCloud, "Revoked verification clears its progress state")
+    }
+}
+
+@MainActor
+private final class CancellationProbe {
+    var started = false
+    var cancelled = false
+
+    func wait() async {
+        started = true
+        do { try await Task.sleep(for: .seconds(60)) } catch { cancelled = true }
     }
 }

@@ -23,6 +23,7 @@ struct ChatTranscriptView: View {
     /// Offered on the last reply once it has finished; nil where a surface has no room for it.
     var onRegenerate: (() -> Void)?
     var onUseOnDevice: (() -> Void)?
+    var onRetryPrivateCloud: (() -> Void)?
     /// Answers with one of the last reply's choices; nil leaves them unshown.
     var onChoose: ((String) -> Void)?
     var find: ChatFindHighlight?
@@ -53,6 +54,8 @@ struct ChatTranscriptView: View {
                             onRegenerate: isLast && message.role == .assistant
                                 ? onRegenerate : nil,
                             onUseOnDevice: isLast && message.state == .failed ? onUseOnDevice : nil,
+                            onRetryPrivateCloud: isLast && message.state == .failed
+                                ? onRetryPrivateCloud : nil,
                             // Only the latest reply's choices still answer anything.
                             onChoose: isLast && message.state == .complete ? onChoose : nil
                         )
@@ -187,6 +190,7 @@ private struct ChatMessageView: View, @MainActor Equatable {
     let status: String?
     let onRegenerate: (() -> Void)?
     let onUseOnDevice: (() -> Void)?
+    let onRetryPrivateCloud: (() -> Void)?
     let onChoose: ((String) -> Void)?
     @Environment(\.chatTextHighlight) private var highlight
 
@@ -237,7 +241,11 @@ private struct ChatMessageView: View, @MainActor Equatable {
         HStack(spacing: metrics.spacing.sm) {
             if message.role == .user { timestamp }
             ChatCopyButton(text: parts.text)
-            if let onRegenerate { RegenerateButton(action: onRegenerate) }
+            if let onRetryPrivateCloud {
+                Button("Retry PCC", action: onRetryPrivateCloud)
+            } else if let onRegenerate {
+                RegenerateButton(action: onRegenerate)
+            }
             if let onUseOnDevice { Button("Use On This Mac", action: onUseOnDevice) }
             if message.role == .assistant { timestamp }
         }
@@ -348,6 +356,7 @@ extension ChatMessageView {
         lhs.message == rhs.message && lhs.surface == rhs.surface && lhs.status == rhs.status
             && (lhs.onRegenerate == nil) == (rhs.onRegenerate == nil)
             && (lhs.onUseOnDevice == nil) == (rhs.onUseOnDevice == nil)
+            && (lhs.onRetryPrivateCloud == nil) == (rhs.onRetryPrivateCloud == nil)
             && (lhs.onChoose == nil) == (rhs.onChoose == nil)
     }
 }

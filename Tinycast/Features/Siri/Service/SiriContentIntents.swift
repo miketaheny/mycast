@@ -7,15 +7,17 @@ import SwiftUI
 #endif
 struct SiriCreateNoteIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Note in Mycast"
+    static let description = IntentDescription("Create a Markdown note from supplied text and open it for review.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Title", default: "") var name: String
-    @Parameter(title: "Text") var text: String
+    @Parameter(title: "Title", description: "An optional title for the new note.", default: "") var name: String
+    @Parameter(title: "Text", description: "The text to save in the new Markdown note.") var text: String
     @Dependency private var siri: SiriCoordinator
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriNoteEntity?> & ProvidesDialog & ShowsSnippetView {
         let result = try await siri.perform(.createNote(title: name, text: text))
-        return .result(dialog: "\(result.message)",
+        let entity = result.record.map { SiriNoteEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
@@ -52,13 +54,15 @@ struct SiriSaveClipIntent: AppIntent {
 #endif
 struct SiriStartRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Recording in Mycast"
+    static let description = IntentDescription("Start microphone recording after Mycast confirms permission and capture.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Dependency private var siri: SiriCoordinator
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriRecordingEntity?> & ProvidesDialog & ShowsSnippetView {
         let result = try await siri.perform(.startRecording)
-        return .result(dialog: "\(result.message)",
+        let entity = result.record.map { SiriRecordingEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
@@ -69,13 +73,15 @@ struct SiriStartRecordingIntent: AppIntent {
 #endif
 struct SiriStopRecordingIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Recording in Mycast"
+    static let description = IntentDescription("Stop the active recording and save its audio; transcription may still be processing.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Dependency private var siri: SiriCoordinator
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriRecordingEntity?> & ProvidesDialog & ShowsSnippetView {
         let result = try await siri.perform(.stopRecording)
-        return .result(dialog: "\(result.message)",
+        let entity = result.record.map { SiriRecordingEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
@@ -86,14 +92,17 @@ struct SiriStopRecordingIntent: AppIntent {
 #endif
 struct SiriSummarizeNoteIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize Note in Mycast"
+    static let description = IntentDescription("Create a separate summary note for review without replacing the source.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Note") var target: SiriNoteEntity
+    @Parameter(title: "Note", description: "The shared note to summarize, including unsaved editor changes.")
+    var target: SiriNoteEntity
     @Dependency private var siri: SiriCoordinator
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriNoteEntity?> & ProvidesDialog & ShowsSnippetView {
         let result = try await siri.perform(.summarize(kind: .note, id: target.id))
-        return .result(dialog: "\(result.message)",
+        let entity = result.record.map { SiriNoteEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }
@@ -121,9 +130,11 @@ struct SiriSummarizeClipIntent: AppIntent {
 #endif
 struct SiriReadTranscriptIntent: AppIntent {
     static let title: LocalizedStringResource = "Read Recording Transcript in Mycast"
+    static let description = IntentDescription("Return a recording’s saved transcript without generating or sending anything.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
-    @Parameter(title: "Recording") var target: SiriRecordingEntity
+    @Parameter(title: "Recording", description: "The shared recording whose saved transcript should be returned.")
+    var target: SiriRecordingEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
@@ -138,14 +149,17 @@ struct SiriReadTranscriptIntent: AppIntent {
 #endif
 struct SiriGenerateRecapIntent: AppIntent {
     static let title: LocalizedStringResource = "Generate Recording Recap in Mycast"
+    static let description = IntentDescription("Create a reviewable recap note from a recording’s existing transcript.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Recording") var target: SiriRecordingEntity
+    @Parameter(title: "Recording", description: "The shared recording to use as the recap source.")
+    var target: SiriRecordingEntity
     @Dependency private var siri: SiriCoordinator
 
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<SiriNoteEntity?> & ProvidesDialog & ShowsSnippetView {
         let result = try await siri.perform(.generateRecap(id: target.id))
-        return .result(dialog: "\(result.message)",
+        let entity = result.record.map { SiriNoteEntity(record: $0, scope: siri.bundleIdentifier) }
+        return .result(value: entity, dialog: "\(result.message)",
                        view: SiriResultView(message: result.message, title: result.record?.title))
     }
 }

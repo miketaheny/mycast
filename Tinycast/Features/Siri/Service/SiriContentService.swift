@@ -157,7 +157,9 @@ final class SiriContentService {
         core.showMessage(String(localized: "AI provider: \(resolved.appleRouteTitle)"))
         let summary = try await NoteGenerationService.generate(
             transcript: source.text, provider: provider,
-            chunkByteLimit: AppleAIRoutingPolicy.chunkByteLimit(for: resolved))
+            chunkByteLimit: AppleAIRoutingPolicy.chunkByteLimit(for: resolved),
+            extractionOutputTokens: AppleAIRoutingPolicy.extractionOutputTokens(for: resolved),
+            synthesisOutputTokens: AppleAIRoutingPolicy.synthesisOutputTokens(for: resolved))
         try Task.checkCancellation()
         guard core.settings.aiEnabled, core.siri.allows(kind.category), core.aiSettings.defaultModel == selected,
             !resolved.isPrivateCloud || core.aiSettings.privateCloudRevision == revision

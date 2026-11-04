@@ -116,9 +116,16 @@ fine too; deciding something with one is what the rule forbids. `showNotice`, `c
 New long-lived state belongs on `AppCore`, wired in `start()`. Do not create a competing singleton: this is a singleton, not a container.
 
 Saved Clips uses an `AppCore`-owned `SavedClipStore` and `SavedClipCoordinator`, reached through the
-existing command palette. The repository loads on first use and performs file I/O off-main; its
+existing command palette. The repository loads on first use, or for explicitly enabled Siri discovery,
+and performs file I/O off-main; its
 durable Application Support library is separate from Clipboard History and its retention policy.
 The list, preview and editor remain palette sub-screens. See [Saved Clips](features/clips.md).
+
+`AppCore` also owns `SavedClipIntelligenceService`, registered as an App Intents dependency. It reuses
+the shared Siri consent and Spotlight coordinator, filters live clips before retrieval, and validates
+source revisions after generation. `ClipAnswerGenerationService` uses typed Apple model responses
+without tools; organization opens the existing editor against the original record snapshot. No
+second library or index owns authored clip data.
 
 Clipboard text recognition runs outside the process. `AppCore` owns the indexer;
 the stateless `ClipboardTextWorker` runs one bundled `ClipboardTextHelper` per item, from
