@@ -91,6 +91,13 @@ See **[docs/development.md](docs/development.md)** for the toolchain, build, pac
 website workflows. **[docs/](docs/README.md)** indexes everything else — architecture, engineering
 standards, the design system and one document per feature.
 
+### Keeping up with upstream
+
+Run the [`upstream-review`](.agents/skills/upstream-review/SKILL.md) skill **once a month** to audit
+new commits in `abue-ammar/tinycast` for bug fixes and features worth adopting into this fork. It
+reviews upstream read-only, filters out upstream-only changes, asks which items you want to include,
+and generates a phased adoption plan.
+
 ## Support
 
 Tinycast is **free, and it stays that way**. If you enjoy it, you can support it with crypto: scan a
