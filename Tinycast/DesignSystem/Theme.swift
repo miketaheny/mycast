@@ -362,6 +362,10 @@ enum Theme {
             0.16, 1, 0.3, 1, duration: Theme.Duration.menuChevron)
     }
 
+    enum SlotChordMotion {
+        static let reveal = Animation.easeOut(duration: 0.15)
+    }
+
     enum Typography {
         /// One size, two frameworks: `TextTrailingDragHandle` measures what the field renders.
         static let searchFieldSize: CGFloat = 20
@@ -414,6 +418,7 @@ enum Theme {
             adaptive(dark: .srgbInk(1, alpha: dark), light: .srgbInk(0, alpha: light))
         }
 
+        static let panelScrim = adaptive(dark: .srgbInk(0, alpha: 0.40), light: .srgbInk(1, alpha: 0.55))
         static let dialogDimming = adaptive(
             dark: .srgbInk(0, alpha: 0.34), light: .srgbInk(0, alpha: 0.34))
         /// Find's marks, the Mac's own yellow: every match faint, the current one solid.

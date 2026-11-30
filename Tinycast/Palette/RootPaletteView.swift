@@ -237,7 +237,7 @@ struct RootPaletteView: View {
                 PopoverMenuItem(
                     title: String(localized: "Quit \(appName)"),
                     systemImage: "rectangle.portrait.and.arrow.right",
-                    isDestructive: true
+                    startsSection: true, isDestructive: true
                 ) {
                     NSApp.terminate(nil)
                 }
@@ -346,8 +346,13 @@ struct RootPaletteView: View {
                 )
                 // The window's frame is the size source, so the glass and clip stay matched.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                // Hidden rather than unmounted, so expanding never shows a frame without glass.
-                .background(GlassEffectView().opacity(isCollapsed ? 0 : 1))
+                .background(isCollapsed ? .clear : Theme.Colors.panelScrim)
+                // Behind the scrim, so it dims the rim too; identity, not removed, while compact.
+                .background {
+                    Color.clear.glassEffect(
+                        isCollapsed ? .identity : .regular,
+                        in: RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous))
+                }
                 .overlay {
                     Theme.Colors.dialogDimming
                         .opacity(core.isDimmingPaletteForDialog && !isCollapsed ? 1 : 0)
@@ -359,6 +364,7 @@ struct RootPaletteView: View {
                             ? Theme.Duration.dialogEnter : Theme.Duration.dialogExit),
                     value: core.isDimmingPaletteForDialog
                 )
+                // Also the window's shape: without it, macOS shadows the default window outline.
                 .clipShape(
                     RoundedRectangle(
                         cornerRadius: isCollapsed ? 0 : metrics.radius.panel, style: .continuous
@@ -555,14 +561,14 @@ struct RootPaletteView: View {
                 if menuOpen { return .handled }
                 if vm.isComposing { return .ignored }
                 if moveCompactSelection(-1, modifiers: press.modifiers) { return .handled }
-                return moveHorizontally(-1) ? .handled : .ignored
+                return moveHorizontally(-1, modifiers: press.modifiers) ? .handled : .ignored
             }
             .onKeyPress(keys: [.rightArrow], phases: [.down, .repeat]) { press in
                 if vm.isControlListOpen { return .ignored }
                 if menuOpen { return .handled }
                 if vm.isComposing { return .ignored }
                 if moveCompactSelection(1, modifiers: press.modifiers) { return .handled }
-                return moveHorizontally(1) ? .handled : .ignored
+                return moveHorizontally(1, modifiers: press.modifiers) ? .handled : .ignored
             }
             // Plain ↵ runs an open menu's row or non-form selection; ⌘↵ submits forms.
             .onKeyPress(keys: [.return, KeyEquivalent("\u{3}")], phases: .down) { press in
@@ -1215,11 +1221,9 @@ struct RootPaletteView: View {
         if presenting, let hostWindow {
             menuPanel.show(
                 view, corner: corner, parent: hostWindow, core: core,
-                clipPath: content.clipPath,
                 onKeyDown: handleMenuPanelKey, onDismiss: closeMenus)
         } else {
-            menuPanel.update(
-                view, corner: corner, core: core, clipPath: content.clipPath)
+            menuPanel.update(view, corner: corner, core: core)
         }
     }
 
@@ -1374,8 +1378,9 @@ struct RootPaletteView: View {
         return .handled
     }
 
-    /// ←/→: consumed only by a horizontally navigating screen, else the caret keeps them.
-    private func moveHorizontally(_ delta: Int) -> Bool {
+    /// Bare ←/→ only, on a horizontally navigating screen; ⇧⌥⌘ chords always edit the search text.
+    private func moveHorizontally(_ delta: Int, modifiers: EventModifiers) -> Bool {
+        guard modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else { return false }
         let screen = screen
         guard let next = screen.move(delta, axis: .horizontal, from: selection(in: screen)) else {
             return false

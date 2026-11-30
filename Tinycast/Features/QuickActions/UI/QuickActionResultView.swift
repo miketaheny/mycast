@@ -40,6 +40,7 @@ struct QuickActionResultView: View {
         .overlay(alignment: .top) { measured(header) { headerHeight = $0 } }
         .overlay(alignment: .bottom) { measured(footer) { footerHeight = $0 } }
         .frame(width: metrics.size.quickActionPanel, height: panelHeight)
+        .background(Theme.Colors.panelScrim)
         .background(GlassEffectView())
         .clipShape(RoundedRectangle(cornerRadius: metrics.radius.dialog, style: .continuous))
         // Reported, not measured: the frame above is ours, so reading it back would feed itself.
@@ -133,8 +134,8 @@ struct QuickActionResultView: View {
                     }
                 }
             }
-        case .needsLanguageDownload:
-            downloadPrompt
+        case .needsLanguageDownload(let language):
+            downloadPrompt(naming: language)
         }
     }
 
@@ -178,9 +179,8 @@ struct QuickActionResultView: View {
     }
 
     /// System Settings, not `prepareTranslation`: its sheet never appears over this panel.
-    private var downloadPrompt: some View {
-        let language = TextTranslator.displayName(of: state.targetLanguage)
-        return VStack(alignment: .leading, spacing: metrics.spacing.lg) {
+    private func downloadPrompt(naming language: String) -> some View {
+        VStack(alignment: .leading, spacing: metrics.spacing.lg) {
             VStack(alignment: .leading, spacing: metrics.spacing.xs) {
                 Text("\(language) hasn't been downloaded yet.")
                     .font(metrics.typography.rowTitle)
