@@ -65,6 +65,16 @@ struct BackupSettingsView: View {
             }
 
             Section {
+                ForEach(BackupExclusion.allCases, id: \.self) { exclusion in
+                    SettingsInfoRow(
+                        title: exclusion.title, symbol: exclusion.symbol, tint: exclusion.tint,
+                        detail: exclusion.detail)
+                }
+            } header: {
+                SettingsSectionHeader(.backupNotIncluded)
+            }
+
+            Section {
                 LabeledContent {
                     Button("Choose…") { chooseBackupFile() }
                 } label: {

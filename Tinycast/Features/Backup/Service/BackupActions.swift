@@ -87,9 +87,8 @@ enum BackupActions {
         _ categories: Set<BackupCategory>, from staging: BackupStaging, to core: AppCore
     ) async -> BackupApplier.Summary? {
         let bundle = staging.bundle
-        if categories.contains(.configuration),
-            let data = try? Data(contentsOf: bundle.settingsURL),
-            let backup = try? SettingsBackup(json: data)
+        if categories.contains(.customCommands),
+            let backup = SettingsBackup.read(.customCommands, from: bundle)
         {
             let commands = backup.customCommands?.count ?? 0
             let shortcuts = backup.hotkeys?.customCommands?.count ?? 0
@@ -170,7 +169,8 @@ enum BackupActions {
                 quicklinksError = QuicklinkError.storageUnavailable.errorDescription
             }
         }
-        let summary = result.backup.apply(to: core)
+        var summary = SettingsBackup.ApplySummary()
+        result.backup.apply(to: core, into: &summary)
         let imported =
             result.clipboard.isEmpty
             ? 0 : core.clipboardStore.importEntries(result.clipboard)
