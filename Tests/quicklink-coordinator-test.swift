@@ -20,8 +20,10 @@ struct QuicklinkCoordinatorTests {
         try hotKeyToggles()
         try await plainLink()
         try await explicitIntentArguments()
+        try ownSchemeLink()
         try copying()
         try editing()
+        try savingConfirms()
         try await deleting()
         try revealing()
         print("\(passes) passed, \(failures) failed")
@@ -282,6 +284,18 @@ struct QuicklinkCoordinatorTests {
         expect(fixture.injector.copies == 0, "a link that reads no selection never sends ⌘C")
     }
 
+    static func ownSchemeLink() throws {
+        let fixture = try Fixture(link: "tinycast://command/search-files?fallbackText={argument}")
+        defer { fixture.cleanUp() }
+        fixture.coordinator.openQuicklink(id: fixture.link.id, values: ["Argument": "~/Downloads"])
+        expect(QuicklinkLauncher.opened.isEmpty, "Tinycast's own link never leaves the process")
+        expect(
+            fixture.core.deepLinkCoordinator.opened.map(\.0.absoluteString)
+                == ["tinycast://command/search-files?fallbackText=~%2FDownloads"]
+                && fixture.core.deepLinkCoordinator.opened.first?.1 == .tinycast,
+            "it runs as a link Tinycast chose, so it never asks")
+    }
+
     static func copying() throws {
         for succeeds in [true, false] {
             let fixture = try Fixture(link: "https://example.com/?q={argument}&selection={selection}")
@@ -344,6 +358,24 @@ struct QuicklinkCoordinatorTests {
                 && fixture.coordinator.editor?.original == fixture.link
                 && fixture.store.quicklink(id: fixture.link.id) == nil,
             "saving a removed item reports the failure without losing the draft or recreating it")
+    }
+
+    static func savingConfirms() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        fixture.coordinator.editQuicklink(nil)
+        fixture.coordinator.editor?.name = "New link"
+        fixture.coordinator.editor?.link = "https://example.com/new"
+        fixture.coordinator.saveQuicklink()
+        expect(fixture.core.messages == ["Quicklink created"], "saving a new quicklink says it was created")
+        fixture.coordinator.editQuicklink(fixture.link)
+        fixture.coordinator.editor?.name = "Updated name"
+        fixture.coordinator.saveQuicklink()
+        expect(fixture.core.messages.last == "Quicklink saved", "saving an edit says it was saved")
+        fixture.coordinator.editQuicklink(fixture.link)
+        try fixture.store.remove(id: fixture.link.id)
+        fixture.coordinator.saveQuicklink()
+        expect(fixture.core.messages.count == 2, "a save that fails confirms nothing")
     }
 
     static func deleting() async throws {
@@ -555,6 +587,19 @@ enum AppLauncher {
 }
 
 enum DialogTone { case danger, neutral, success }
+
+enum DeepLinkSource { case outside, tinycast }
+
+@MainActor
+final class DeepLinkCoordinator {
+    var opened: [(URL, DeepLinkSource)] = []
+    func handles(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "tinycast"
+            && url.host(percentEncoded: false)?.lowercased() != "extensions"
+    }
+    func open(_ url: URL, source: DeepLinkSource = .outside) { opened.append((url, source)) }
+}
+
 @MainActor
 final class AppCore {
     let palette = PaletteState()
@@ -562,13 +607,18 @@ final class AppCore {
     lazy var quicklinkCoordinator: QuicklinkCoordinator = {
         fatalError("The fixture must wire the coordinator")
     }()
+    let deepLinkCoordinator = DeepLinkCoordinator()
     var messages: [String] = []
     var confirmations = 0
     func showNotice(title: String, message: String, symbol: String, tone: DialogTone) async {}
     func reportFailure(title: String, message: String, symbol: String, recovery: String) async -> Bool {
         false
     }
-    func confirm(title: String, message: String, symbol: String, confirmTitle: String) async -> Bool {
+    enum ConfirmRole { case standard, destructive }
+    func confirm(
+        title: String, message: String, symbol: String, confirmTitle: String,
+        tone: DialogTone = .danger, confirmRole: ConfirmRole = .destructive
+    ) async -> Bool {
         confirmations += 1
         return false
     }

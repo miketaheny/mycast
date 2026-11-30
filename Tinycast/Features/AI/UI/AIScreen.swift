@@ -191,7 +191,9 @@ private struct AIChatView: View {
                     onUseOnDevice: chat.session.model?.isAppleRoute == true ? onUseOnDevice : nil,
                     onRetryPrivateCloud: chat.session.model?.isAppleRoute == true
                         && chat.session.model?.isOnDevice == false ? onRetryPrivateCloud : nil,
-                    onChoose: chat.isStreaming || !settings.choicesEnabled ? nil : onChoose)
+                    onChoose: chat.isStreaming || !settings.choicesEnabled ? nil : onChoose
+                )
+                .environment(\.chatExpandsReasoning, settings.expandsReasoning)
             }
         }
         .onAppear(perform: onAppear)

@@ -1709,11 +1709,13 @@ struct AIProviderTests {
         expect(fresh.opensTo == .recent, "chat reopens on the recent conversation by default")
         expect(fresh.newChatAfter == .fiveMinutes, "the idle window defaults to five minutes")
         expect(fresh.toolRounds == .twentyFive, "a reply's tool rounds default to 25")
+        expect(!fresh.expandsReasoning, "thinking starts folded by default")
 
         fresh.retention = .week
         fresh.opensTo = .newConversation
         fresh.newChatAfter = .never
         fresh.toolRounds = .fifty
+        fresh.expandsReasoning = true
         let reopened = AISettingsStore(defaults: defaults)
         expect(reopened.toolRounds == .fifty, "the tool round cap persists")
         reopened.toolRounds = .unlimited
@@ -1733,6 +1735,7 @@ struct AIProviderTests {
         expect(reopened.retention == .week, "retention persists")
         expect(reopened.opensTo == .newConversation, "the open policy persists")
         expect(reopened.newChatAfter == .never, "Never persists rather than reading as the default")
+        expect(reopened.expandsReasoning, "Expand thinking persists")
     }
 
     static func onDeviceSelectionsRoundTripAndLead() {
@@ -2117,6 +2120,16 @@ struct AIProviderTests {
         expect(
             openCodeCatalog.map(\.acceptsImages) == [true, true, false],
             "OpenCode takes images only where the model's input does")
+        expect(
+            openCodeCatalog.allSatisfy(\.supportsTools),
+            "OpenCode retains advertised tool support")
+        let textOnlyModels = #"""
+            {"data":[{"id":"text","providerID":"local","capabilities":{"tools":false}},
+            {"id":"unknown","providerID":"local"}]}
+            """#
+        expect(
+            InstalledAIModel.openCodeCatalog(textOnlyModels).map(\.supportsTools) == [false, false],
+            "OpenCode models without advertised tool support do not offer tools")
         expect(
             InstalledAIModel.openCodeCatalog("Error: server failed to start").isEmpty,
             "an OpenCode answer that is not the model list yields no models")

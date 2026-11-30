@@ -13,7 +13,8 @@ enum AIProviderFactory {
         guardrails: SystemLanguageModel.Guardrails = .default,
         toolServers: AIToolServerSession? = nil,
         workload: AppleAIWorkload = .chat,
-        onResolvedRoute: AppleAIRoutePresentation? = nil
+        onResolvedRoute: AppleAIRoutePresentation? = nil,
+        toolSession: AIToolSession? = nil
     ) throws -> any AIProvider {
 
         switch selection {
@@ -62,7 +63,8 @@ enum AIProviderFactory {
             guard settings.enabledInstalledProviders.contains(.openCode) else {
                 throw AIProviderError.unavailable(String(localized: "OpenCode is disabled in AI Settings."))
             }
-            return try installedAI.provider(kind: .openCode, model: model, effort: effort)
+            return try installedAI.provider(
+                kind: .openCode, model: model, effort: effort, toolSession: toolSession)
         case .cursor(let model, let effort):
             guard settings.enabledInstalledProviders.contains(.cursor) else {
                 throw AIProviderError.unavailable(String(localized: "Cursor is disabled in AI Settings."))

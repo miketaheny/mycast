@@ -556,6 +556,7 @@ enum HotKeyAction: Hashable, Sendable {
     case customWindowSize(id: UUID), windowLayout(id: UUID), windowRoom(id: UUID)
     case tilingSwitchWorkspace(id: String), tilingMoveToWorkspace(id: String), quicklink(id: UUID)
     case appleShortcut(id: UUID), snippet(id: UUID), extensionCommand(entryID: String)
+    init?(entryID: String) { nil }
 }
 struct OtherEntry<Tag: Sendable>: Sendable {
     var id = UUID()

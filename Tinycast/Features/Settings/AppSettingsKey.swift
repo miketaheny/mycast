@@ -38,6 +38,7 @@ enum AppSettingsKey: String, CaseIterable {
     case fileSearchIgnorePatterns = "fileSearchIgnorePatterns"
     case fileSearchRemovedDefaultPatterns = "fileSearchRemovedDefaultPatterns"
     case fileSearchShowInLauncher = "fileSearchShowInLauncher"
+    case fileSearchIncludesHiddenFiles = "fileSearchIncludesHiddenFiles"
     case notesEnabled = "notesEnabled"
     case notesRendersMarkdown = "notesRendersMarkdown"
     case notesShowsFormattingBar = "notesShowsFormattingBar"
@@ -123,6 +124,9 @@ enum AppSettingsKey: String, CaseIterable {
     case aiDefaultModel = "aiDefaultModel"
     case aiWebSearch = "aiWebSearch"
     case aiChoices = "aiChoices"
+    case aiExpandsReasoning = "aiExpandsReasoning"
+    case aiUsageMenuBar = "aiUsageMenuBar"
+    case aiUsageAlerts = "aiUsageAlerts"
     case aiSystemPrompt = "aiSystemPrompt"
     case aiSystemPromptEnabled = "aiSystemPromptEnabled"
     case aiRetention = "aiRetentionDays"
@@ -152,4 +156,5 @@ enum AppSettingsKey: String, CaseIterable {
     case dictationLanguage = "dictationLanguage"
     case supportReminders = "supportReminders"
     case settingsFileEnabled = "settingsFileEnabled"
+    case allowedDeepLinks = "allowedDeepLinks"
 }
