@@ -139,7 +139,7 @@ enum AppleAIResolvedRoute: String, Codable, Sendable {
     }
 }
 
-struct AIUsage: Equatable, Sendable {
+struct AIUsage: Codable, Equatable, Sendable {
     var resolvedModel: AppleAIResolvedRoute?
     var inputTokens: Int?
     var outputTokens: Int?

@@ -23,10 +23,14 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app
     TINYCAST_URL_SCHEME: mycast
+    TINYCAST_CLOUDKIT_ENVIRONMENT: Production
+    TINYCAST_APS_ENVIRONMENT: production
   configs:
     AppleDevelopment:
       TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app.dev
       TINYCAST_URL_SCHEME: mycast-dev
+      TINYCAST_CLOUDKIT_ENVIRONMENT: Development
+      TINYCAST_APS_ENVIRONMENT: development
       DICTATION_EXECUTABLE_NAME: Tinycast Dev Dictation
       DEVELOPMENT_TEAM: 8HN43DU2A9
       CODE_SIGN_IDENTITY: "Apple Development: Created via API (N6VMZ3CYM7)"
@@ -35,6 +39,8 @@ settings:
       TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app.dev
       # Its own scheme too, so a link never lands in whichever channel macOS happens to pick.
       TINYCAST_URL_SCHEME: mycast-dev
+      TINYCAST_CLOUDKIT_ENVIRONMENT: Development
+      TINYCAST_APS_ENVIRONMENT: development
       DICTATION_EXECUTABLE_NAME: Tinycast Dev Dictation
     Release:
       DICTATION_EXECUTABLE_NAME: Tinycast Dictation
