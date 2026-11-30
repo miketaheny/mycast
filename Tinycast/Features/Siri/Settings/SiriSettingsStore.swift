@@ -15,6 +15,13 @@ final class SiriSettingsStore {
         shareNotes = defaults.bool(forKey: "siriShareNotes")
     }
 
+    func reload() {
+        let nextEnabled = defaults.bool(forKey: "siriEnabled")
+        if enabled != nextEnabled { enabled = nextEnabled }
+        let nextShareNotes = defaults.bool(forKey: "siriShareNotes")
+        if shareNotes != nextShareNotes { shareNotes = nextShareNotes }
+    }
+
     func allows(_ category: SiriCategory) -> Bool {
         enabled && (category == .launcher || shareNotes)
     }

@@ -6,7 +6,7 @@ import OSLog
 @MainActor
 @Observable
 final class CloudSyncCoordinator {
-    struct Counts: Equatable {
+    struct Counts: Codable, Equatable, Sendable {
         let local: Int
         let cloud: Int
     }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutView: View {
-    @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
 
     private static var version: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -69,7 +69,7 @@ struct AboutView: View {
                         Capsule().strokeBorder(Theme.Colors.cardStroke, lineWidth: 1)
                     )
                 Button {
-                    core.updateCoordinator.checkForUpdates()
+                    mainApp.send(.checkForUpdates)
                 } label: {
                     SettingsRowTitle(.aboutAbout, "Check for Updates")
                 }
@@ -114,7 +114,7 @@ struct AboutView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Theme.Spacing.lg)
-                Button("Support…") { core.supportCoordinator.showSupport() }
+                Button("Support…") { mainApp.send(.showSupport) }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.Colors.brand)
             }

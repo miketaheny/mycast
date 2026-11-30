@@ -22,6 +22,16 @@ final class WindowPlacementStore {
         }
     }
 
+    func reload() {
+        guard let data = defaults.data(forKey: key) else {
+            memory = WindowPlacementMemory()
+            return
+        }
+        if let decoded = try? JSONDecoder().decode(WindowPlacementMemory.self, from: data) {
+            memory = decoded
+        }
+    }
+
     func remember(_ record: WindowPlacementMemory.Record, in configuration: WindowPlacementConfiguration) {
         memory.remember(record, in: configuration)
         do {

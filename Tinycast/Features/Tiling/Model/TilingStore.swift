@@ -137,6 +137,23 @@ final class TilingStore {
         return input.filter { seen.insert($0).inserted }
     }
 
+    func reload() {
+        let previous = payload
+        guard let data = defaults.data(forKey: storageKey),
+            let decoded = try? JSONDecoder().decode(Payload.self, from: data)
+        else { return }
+        let next = Payload(
+            rules: decoded.rules.filter(\.isValid),
+            assignments: deduplicatedAssignments(decoded.assignments),
+            namedWorkspaces: Array(Set(decoded.namedWorkspaces.filter(\.isNamed))).sorted(),
+            workspaceOrder: deduplicatedWorkspaces(decoded.workspaceOrder))
+        guard next != previous else { return }
+        rules = next.rules
+        assignments = next.assignments
+        namedWorkspaces = next.namedWorkspaces
+        workspaceOrder = next.workspaceOrder
+    }
+
     private func load() {
         guard let data = defaults.data(forKey: storageKey),
             let decoded = try? JSONDecoder().decode(Payload.self, from: data)

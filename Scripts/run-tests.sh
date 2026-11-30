@@ -414,14 +414,22 @@ run dictation-volume-test  Tinycast/Features/Dictation/Model/DictationVolumeSnap
                            Tinycast/Platform/AppPaths.swift
 run index -O dictation-performance Tinycast/Platform/ProcessExit.swift \
                            Tinycast/Features/Dictation/Model/DictationModel.swift \
-                           Tinycast/Features/Dictation/Service/DictationWire.swift
+                           Tinycast/Features/Dictation/Service/DictationWire.swift \
+                           Tinycast/Platform/PipeFraming.swift \
+                           Tinycast/Platform/PipeFraming.swift
 run dictation-inference-test Tinycast/Features/Dictation/Model/DictationAudioChunks.swift \
     Tinycast/Features/Dictation/Service/DictationSpectrum.swift \
     Tinycast/Features/Dictation/Helper/DictationTensor.swift Tinycast/Features/Dictation/Helper/DictationTokenizer.swift \
     Tinycast/Features/Dictation/Helper/DictationMel.swift
+run pipe-framing-test      Tinycast/Platform/PipeFraming.swift Tinycast/Platform/ProcessLink.swift \
+                           Tinycast/Platform/ProcessExit.swift Tinycast/App/ProcessRole.swift \
+                           Tinycast/App/ProcessLink+Role.swift Tinycast/Platform/LaunchedExecutable.swift
+run shared-state-mirror-test Tinycast/App/SharedStateMirror.swift Tinycast/App/ProcessRole.swift \
+                           Tinycast/Platform/NotificationToken.swift
 run dictation-worker-test  Tinycast/Features/Dictation/Model/DictationModel.swift \
                            Tinycast/Features/Dictation/Model/DictationIdleRelease.swift \
                            Tinycast/Features/Dictation/Service/DictationWire.swift \
+                           Tinycast/Platform/PipeFraming.swift \
                            Tinycast/Features/Dictation/Service/DictationWorker.swift \
                            Tinycast/Features/Dictation/Service/DictationModelStore.swift \
                            Tinycast/Features/Dictation/Service/DictationModelDownloader.swift \
