@@ -11,14 +11,15 @@ final class AppCore {
     let appIndex: AppIndex
     let customCommands = CustomCommandStore()
     let quicklinks = QuicklinkStore()
-    let savedClips = SavedClipStore(root: AppPaths.applicationSupport().appending(path: "Clips"))
     let windowLayouts = WindowLayoutStore()
+    let windowPlacements = WindowPlacementStore(defaults: .standard)
     let customWindowSizes = CustomWindowSizeStore()
     let rooms = RoomStore()
     let roomMinimums = RoomMinimumSizeStore()
     let roomParking = RoomParkingLedger(
         fileURL: AppPaths.applicationSupport().appendingPathComponent("room-parking.json"))
     let roomSession = RoomSession()
+    let tilingStore = TilingStore()
     let clipboardStore = ClipboardStore()
     @ObservationIgnored private var clipboardTextIndexer: ClipboardTextIndexer?
     let clipboardManager: ClipboardManager
@@ -77,14 +78,6 @@ final class AppCore {
         isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable },
         privateCloudStatus: { PrivateCloudComputeProvider.status() })
     let siriSettings = SiriSettingsStore()
-    @ObservationIgnored private(set) lazy var clipIntelligence = SavedClipIntelligenceService(
-        store: savedClips, settings: siriSettings,
-        bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.mycast.app.dev",
-        permits: { [unowned self] in siri.allows(.clips) },
-        generate: { [unowned self] packet in try await generateClipAnswer(packet) },
-        review: { [unowned self] original, draft, permit in
-            try clipCoordinator.reviewOrganization(original: original, draft: draft, permitsSave: permit)
-        })
     @ObservationIgnored private(set) lazy var siriContent: SiriContentService = SiriContentService(core: self)
     @ObservationIgnored private(set) lazy var siriLauncher: SiriLauncherService = SiriLauncherService(
         settings: settings, appIndex: appIndex, quicklinks: quicklinks, layouts: windowLayouts,
@@ -101,8 +94,8 @@ final class AppCore {
             return try await siriContent.perform(action)
         }, featureEnabled: { [unowned self] category in
             switch category {
-            case .notes, .recordings: return settings.notesEnabled
-            case .clips, .launcher: return true
+            case .notes: return settings.notesEnabled
+            case .launcher: return true
             }
         })
     let mcpSettings = MCPSettingsStore()
@@ -110,6 +103,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
     let quickActionSettings = QuickActionSettingsStore()
     let customQuickActions = CustomQuickActionStore()
+    let chatPresets = ChatPresetStore(directory: AppPaths.applicationSupport())
     let chatGPTSubscription = ChatGPTSubscriptionManager()
     let installedAI = InstalledAIManager()
     @ObservationIgnored private var appliedLaunchRevisions: [InstalledAIKind: Int] = [:]
@@ -132,7 +126,7 @@ final class AppCore {
                 title: String(localized: "Enable Dictation?"),
                 message: String(
                     localized: """
-                        Tinycast needs microphone access for dictation and Accessibility to paste into \
+                        My Launcher needs microphone access for dictation and Accessibility to paste into \
                         other apps. Audio is processed on this Mac.
                         """),
                 symbol: "waveform", confirmTitle: String(localized: "Continue"), tone: .neutral,
@@ -148,8 +142,6 @@ final class AppCore {
         clipboardHistory: { [unowned self] in self.snippetCoordinator.clipboardHistoryForExpansion() },
         core: self)
 
-    @ObservationIgnored private(set) lazy var clipCoordinator = SavedClipCoordinator(
-        store: savedClips, core: self)
 
     @ObservationIgnored private(set) lazy var paletteCoordinator = PaletteCoordinator(
         palette: palette, settings: settings, appIndex: appIndex,
@@ -170,7 +162,10 @@ final class AppCore {
         settingsCoordinator: settingsCoordinator, settings: settings, core: self)
     @ObservationIgnored private(set) lazy var windowCommandCoordinator = WindowCommandCoordinator(
         settings: settings, paletteCoordinator: paletteCoordinator, windowMover: windowMover,
-        spaceSwitcher: spaceSwitcher, customSizes: customWindowSizes)
+        spaceSwitcher: spaceSwitcher, customSizes: customWindowSizes,
+        onManualWindowCommand: { [weak self] in
+            self?.tilingCoordinator.handleExternalWindowCommand(on: nil)
+        })
     @ObservationIgnored private(set) lazy var customWindowSizeCoordinator =
         CustomWindowSizeCoordinator(
             store: customWindowSizes, settings: settings, appIndex: appIndex, hotKeys: hotKeys,
@@ -183,11 +178,17 @@ final class AppCore {
         favorites: favorites, visibility: visibility, ranking: launcherRanking, aliases: aliases,
         paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
         core: self)
+    @ObservationIgnored private(set) lazy var windowPlacementCoordinator = WindowPlacementCoordinator(
+        settings: settings, store: windowPlacements)
     @ObservationIgnored private(set) lazy var roomCoordinator = RoomCoordinator(
         store: rooms, minimums: roomMinimums, ledger: roomParking, session: roomSession,
         settings: settings, appIndex: appIndex, hotKeys: hotKeys, favorites: favorites,
         visibility: visibility, ranking: launcherRanking, aliases: aliases, palette: palette,
         paletteCoordinator: paletteCoordinator, core: self)
+    @ObservationIgnored private(set) lazy var tilingCoordinator = TilingCoordinator(
+        settings: settings, store: tilingStore, hotKeys: hotKeys, appIndex: appIndex,
+        paletteCoordinator: paletteCoordinator,
+        windowPlacementCoordinator: windowPlacementCoordinator, core: self)
     @ObservationIgnored private(set) lazy var customCommandCoordinator = CustomCommandCoordinator(
         store: customCommands, settings: settings, appIndex: appIndex,
         paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
@@ -199,10 +200,6 @@ final class AppCore {
         paletteCoordinator: paletteCoordinator, core: self)
     /// Window state, not a preference: it rides `UserDefaults` like the active note's filename.
     private nonisolated static let noteFormattingBarKey = "notesFormattingBarExpanded"
-    @ObservationIgnored private(set) lazy var noteRecordings = NoteRecordingCoordinator(
-        repository: NoteRecordingRepository(
-            directory: AppPaths.applicationSupport().appending(path: "NoteRecordings")),
-        settings: settings, models: dictationModels, core: self)
     @ObservationIgnored private(set) lazy var notesCoordinator = NotesCoordinator(
         store: notesStore,
         settings: settings,
@@ -321,7 +318,7 @@ final class AppCore {
         Signposts.interval("AppCore.start") {
             // Shorten AppKit's ~2–3s tooltip delay; registration domain, so a user default wins.
             UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 250])
-            CompactFavoritesMigration.run(settingsFileEnabled: settings.settingsFileEnabled)
+            RetiredCaptureFeaturesMigration.run()
             NSApp.setActivationPolicy(.accessory)
             dictationAudioDucker.recover()
             applyAppearance()
@@ -340,10 +337,7 @@ final class AppCore {
             menuSearchCoordinator.applyEnabled()
             fileSearchCoordinator.applyPolicy()
             notesCoordinator.applyEnabled()
-            siri.onRevoked = { [weak self] in self?.siriContent.revoke($0) }
             siri.start()
-            let clipIntelligence = self.clipIntelligence
-            AppDependencyManager.shared.add(dependency: clipIntelligence)
             installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
             chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
             aiChatCoordinator.applyEnabled()
@@ -371,6 +365,13 @@ final class AppCore {
             roomCoordinator.applyRoomsPresence()
             // A crash can leave windows parked off-screen; they come home before anything else.
             roomCoordinator.recoverParkedWindows()
+            windowPlacementCoordinator.applyEnabled()
+            tilingCoordinator.start()
+            windowMover.onFullScreenTransition = { [weak self] in
+                guard let placement = self?.windowPlacementCoordinator else { return {} }
+                let hold = placement.beginArrangement()
+                return { [weak placement] in placement?.endArrangement(hold) }
+            }
             quicklinks.onChange = { [weak self] _ in
                 self?.quicklinkCoordinator.applyQuicklinksPresence()
             }
@@ -429,6 +430,12 @@ final class AppCore {
             hotKeys.onRunCustomWindowSize = { [weak self] id in
                 self?.windowCommandCoordinator.runCustomWindowSize(id: id)
             }
+            hotKeys.onTilingSwitchWorkspace = { [weak self] id in
+                self?.tilingCoordinator.switchToWorkspace(id)
+            }
+            hotKeys.onTilingMoveToWorkspace = { [weak self] id in
+                self?.tilingCoordinator.moveFocusedWindow(to: id, follow: false)
+            }
             hotKeys.onOpenQuicklink = { [weak self] id in
                 self?.quicklinkCoordinator.openQuicklinkFromHotKey(id: id)
             }
@@ -461,6 +468,8 @@ final class AppCore {
             hotKeys.allowsAction = { [weak self] action in
                 guard let self, visibility.allowsHotKey(action) else { return false }
                 if action == .dictation { return settings.dictationEnabled }
+                if case .tilingSwitchWorkspace = action { return settings.tilingEnabled }
+                if case .tilingMoveToWorkspace = action { return settings.tilingEnabled }
                 // A disabled feature drops its commands from the launcher; their shortcuts go too.
                 guard case .command(let id) = action else { return true }
                 return appIndex.isCommandEnabled(id)
@@ -509,7 +518,7 @@ final class AppCore {
                 paletteCoordinator.showPalette(mode: .launcher)
             }
             if let version = updateChecker.takeInstalledVersion() {
-                showMessage(String(localized: "Updated to Tinycast \(version.description)"))
+                showMessage(String(localized: "Updated to My Launcher \(version.description)"))
             }
         }
     }
@@ -564,7 +573,8 @@ final class AppCore {
             return snippetsStore.record(id: id)?.snippet.name
         case .extensionCommand(let entryID):
             return appIndex.apps.first { $0.kind == .extensionCommand && $0.id == entryID }?.name
-        case .togglePalette, .dictation, .command, .systemAction, .windowCommand:
+        case .togglePalette, .dictation, .command, .systemAction, .windowCommand,
+            .tilingSwitchWorkspace, .tilingMoveToWorkspace:
             return nil
         }
     }
@@ -577,7 +587,6 @@ final class AppCore {
         siri.stop()
         aiSettings.cancelPrivateCloudVerification()
         await siri.waitForOperations()
-        await noteRecordings.stop()
         await siri.waitForIndex()
         if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
         dictationAudioDucker.restoreImmediately()
@@ -630,12 +639,14 @@ final class AppCore {
         hyperKey.prepareForTermination()
         dictationKey.prepareForTermination()
         windowLayoutCoordinator.prepareForTermination()
+        windowMover.cancelPendingTransitions()
+        windowPlacementCoordinator.stop()
+        tilingCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
         inputSourceSwitcher.endSession()
         textInjector.prepareForTermination()
         snippetListener.stop()
         snippetsStore.stop()
-        clipCoordinator.stop()
         aiChats.reset()
         chatGPTSubscription.stop()
         mcpOAuth.stop()
@@ -721,6 +732,47 @@ final class AppCore {
         track(
             {
                 _ = $0.windowManagementEnabled
+                _ = $0.windowPlacementEnabled
+            }, reproject: { $0.windowPlacementCoordinator.applyEnabled() })
+        track(
+            {
+                _ = $0.tilingEnabled
+                _ = $0.tilingShowInLauncher
+            },
+            reproject: { $0.tilingCoordinator.applyEnabled() })
+        track(
+            {
+                _ = $0.tilingLayoutMode
+                _ = $0.tilingInnerGap
+                _ = $0.tilingOuterGap
+                _ = $0.tilingTopGap
+                _ = $0.tilingBottomGap
+                _ = $0.tilingLeftGap
+                _ = $0.tilingRightGap
+                _ = $0.tilingSingleWindowMaxWidth
+                _ = $0.tilingSingleWindowMaxHeight
+                _ = $0.tilingHUDStyle
+                _ = $0.tilingHUDPosition
+                _ = $0.tilingMenuBarStyle
+                _ = $0.tilingPhysicalDisplayOrder
+                _ = $0.tilingPauseOnBuiltinDisplay
+                _ = $0.tilingTrackpadSwipe
+                _ = $0.tilingMouseFollowsFocus
+                _ = $0.tilingFocusFollowsMouse
+                _ = $0.tilingRecentFocus
+                _ = $0.tilingOptionClickKeepVisible
+                _ = $0.tilingFloatFollowsDisplay
+                _ = $0.tilingPortraitEdgeRows
+                _ = $0.tilingEmptyWorkspaceFocus
+                _ = $0.tilingScratchpadEnabled
+                _ = $0.tilingWindowOverlayEnabled
+                _ = $0.tilingCommandTabEnabled
+                _ = $0.tilingBaseModifier
+            },
+            reproject: { $0.tilingCoordinator.syncSettingsToMonitor() })
+        track(
+            {
+                _ = $0.windowManagementEnabled
                 _ = $0.windowRoomsShowInLauncher
             }, reproject: { $0.roomCoordinator.applyEnabled() })
         track(
@@ -760,28 +812,14 @@ final class AppCore {
             _ = $0.notesDirectory
             _ = $0.isDirty
         }, reproject: { $0.siri.invalidate() })
-        track(savedClips, { _ = $0.clips }, reproject: { $0.siri.invalidate() })
-        track(noteRecordings, { _ = $0.recordings }, reproject: { $0.siri.invalidate() })
         track(
             { _ = $0.notesShowsInMenuBar }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
-        track(noteRecordings, {
-            _ = $0.recordingID
-            _ = $0.activity
-        }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
         track({ _ = $0.aiEnabled }, reproject: {
             $0.aiChatCoordinator.applyEnabled()
             if !$0.settings.aiEnabled {
-                $0.noteRecordings.cancelGeneration()
                 $0.aiSettings.cancelPrivateCloudVerification()
             }
         })
-        track(aiSettings, {
-            _ = $0.defaultModel
-            _ = $0.disabledRoutes
-            _ = $0.enabledInstalledProviders
-            _ = $0.connections
-            _ = $0.privateCloudRevision
-        }, reproject: { $0.noteRecordings.cancelGeneration() })
         track(
             { _ = $0.dictationIdleRelease },
             reproject: {
@@ -871,8 +909,8 @@ final class AppCore {
         Task {
             guard
                 await confirm(
-                    title: String(localized: "Relaunch Tinycast?"),
-                    message: String(localized: "The new language applies after Tinycast relaunches."),
+                    title: String(localized: "Relaunch My Launcher?"),
+                    message: String(localized: "The new language applies after My Launcher relaunches."),
                     symbol: "globe", confirmTitle: String(localized: "Relaunch"), tone: .neutral,
                     confirmRole: .standard, dismissTitle: String(localized: "Later")),
                 isLanguagePending
@@ -952,6 +990,7 @@ final class AppCore {
     }
 
     private func applyWindowCommandsPresence() {
+        if !settings.windowManagementEnabled { windowMover.cancelPendingTransitions() }
         let visible = settings.windowManagementEnabled && settings.windowManagementShowInLauncher
         appIndex.setWindowCommandsVisible(visible)
     }
@@ -971,7 +1010,8 @@ final class AppCore {
                 shortcuts: shortcuts, launcher: launcher,
                 windowManagement: WindowManagementSettingsFile(
                     sizes: customWindowSizes, layouts: windowLayouts, rooms: rooms, aliases: aliases,
-                    shortcuts: shortcuts)),
+                    shortcuts: shortcuts),
+                tiling: TilingSettingsFile(store: tilingStore)),
             commit: shortcuts.commit)
         file.onIssues = { [weak self] issues in self?.reportSettingsFileIssues(issues) }
         settingsFile = file

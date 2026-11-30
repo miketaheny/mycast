@@ -54,6 +54,7 @@ extension SettingsAnchor {
     static let aiChat = Self(tab: .ai, title: "Chat")
     static let aiConversations = Self(tab: .ai, title: "Conversations")
     static let aiSystemPrompt = Self(tab: .ai, title: "System prompt")
+    static let aiChatPresets = Self(tab: .ai, title: "Chat Presets")
     static let aiMCPServers = Self(tab: .ai, title: "MCP Servers")
     static let aiCommands = Self(tab: .ai, title: "Commands")
 
@@ -95,6 +96,16 @@ extension SettingsAnchor {
         tab: .windowManagement, title: "Layout and Room Commands")
     static let windowManagementOptions = Self(tab: .windowManagement, title: "Options")
     static let windowManagementCustomSizes = Self(tab: .windowManagement, title: "Custom Sizes")
+
+    static let tilingTiling = Self(tab: .tiling, title: "Tiling & Workspaces")
+    static let tilingLayout = Self(tab: .tiling, title: "Layout & Spacing")
+    static let tilingSurfaces = Self(tab: .tiling, title: "Surfaces & Visuals")
+    static let tilingInteractions = Self(tab: .tiling, title: "Interactions")
+    static let tilingWorkspaces = Self(tab: .tiling, title: "Workspaces & Displays")
+    static let tilingRules = Self(tab: .tiling, title: "Window Rules")
+    static let tilingShortcuts = Self(tab: .tiling, title: "Shortcuts")
+    static let tilingCommands = Self(tab: .tiling, title: "Commands")
+    static let tilingDiagnostics = Self(tab: .tiling, title: "Diagnostics & Recovery")
 
     static let clipboardClipboard = Self(tab: .clipboard, title: "Clipboard")
     static let clipboardCommands = Self(tab: .clipboard, title: "Commands")

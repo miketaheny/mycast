@@ -75,6 +75,22 @@ final class AIChatState {
         }
     }
 
+    /// Only an empty chat takes one; nil hands the chat back to the default model and every tool.
+    @discardableResult
+    func usePreset(_ preset: ChatPreset?) -> Bool {
+        guard session.messages.isEmpty, !isStreaming else { return false }
+        session.preset = preset?.stamp
+        session.model = preset?.model
+        toolScope = preset?.toolScope ?? ChatToolScope()
+        return true
+    }
+
+    /// An empty chat follows its preset's edits and deletion; a started one keeps its stamp.
+    func followPreset(id: UUID, to preset: ChatPreset?) {
+        guard session.preset?.presetID == id else { return }
+        usePreset(preset)
+    }
+
     /// Asks again for the last reply; the question and its attachments go out as they first did.
     @discardableResult
     func regenerate(
@@ -102,6 +118,7 @@ final class AIChatState {
             webSearch: webSearch,
             conversationID: session.id)
         session.append(ChatMessage(role: .assistant, text: "", state: .streaming))
+        session.preset?.toolScope = toolScope
         isStreaming = true
         isThinking = false
         reasoningStartedAt = nil
@@ -184,6 +201,12 @@ final class AIChatState {
 
     func startNewChat() {
         cancel()
+        clearSession()
+    }
+
+    /// A preset's tools belong to its chat, so the plain chat after it starts with every server on.
+    private func clearSession() {
+        if session.preset != nil { toolScope = ChatToolScope() }
         session = ChatSession()
         notice = nil
         clearStaging()
@@ -194,8 +217,14 @@ final class AIChatState {
     func open(id: UUID) -> Bool {
         if session.id == id, !session.messages.isEmpty { return true }
         guard let loaded = history.session(id: id) else { return false }
+        let leavesPreset = session.preset != nil
         cancel()
         session = loaded
+        if let preset = loaded.preset {
+            toolScope = preset.toolScope
+        } else if leavesPreset {
+            toolScope = ChatToolScope()
+        }
         notice = nil
         clearStaging()
         return true
@@ -204,9 +233,7 @@ final class AIChatState {
     func delete(id: UUID) {
         if session.id == id {
             cancel()
-            session = ChatSession()
-            notice = nil
-            clearStaging()
+            clearSession()
         }
         history.remove(id: id)
     }
@@ -273,7 +300,7 @@ final class AIChatState {
             guard let index = message.toolUses.lastIndex(where: { $0.callID == id }) else { return }
             message.toolUses[index].state = isError ? .failed : .completed
             session.replaceLast(with: message)
-        case .toolCallRequested:
+        case .toolCallRequested, .responseOutput:
             break
         case .usage(let usage):
             guard var message = session.messages.last, message.role == .assistant else { return }
@@ -412,7 +439,7 @@ enum ChatAttachmentRefusal: Equatable, Sendable {
         case .textTooLong:
             let limit = AIAttachmentBudget.maxInlinedTextBytes / 1_024
             return String(localized: "That text file is too big to attach — \(limit) KB is the limit.")
-        case .undecodable: return String(localized: "That file isn't text Tinycast can read.")
+        case .undecodable: return String(localized: "That file isn't text My Launcher can read.")
         case .unreadable: return String(localized: "That file could not be read.")
         case .unsupported(let ext):
             return String(localized: "Can't attach .\(ext) files — only images, PDFs and text.")

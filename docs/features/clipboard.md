@@ -2,6 +2,9 @@
 
 ## Invariants
 
+- Image captures carry a generation through conversion and blob writing. Clear All or close retires
+  it; a late completion cannot restore a cleared row, and its orphaned blob is removed.
+
 - **`clipboardEnabled` ships on — the only feature switch that does.** Absence of the key therefore
   has to outrank a stored `false` in `AppSettings.init`, and off means fully off: the poller stops,
   the SQLite file closes, the launcher commands and their shortcuts go, and Tab skips the screen.

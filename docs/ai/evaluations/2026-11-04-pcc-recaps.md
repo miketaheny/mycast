@@ -1,5 +1,7 @@
 # PCC recap evaluation — 2026-11-04
 
+Historical evaluation: the launcher recording feature was removed at the user’s request.
+
 **Live PCC access passed. Recording recap quality did not pass acceptance.** Keep the new PCC
 recording-recap capability unavailable, including Automatic requests and Siri recap actions. This
 does not block PCC chat/text generation after explicit opt-in and successful session verification.
@@ -103,7 +105,7 @@ Relevant SHA-256 source fingerprints:
 | Revised candidate policy | `6db451167828887463b5fbf3ba9fb0c3f33c8514220ee847c44f4dd38db50fa4` |
 | `NoteGenerationService.swift` used for evaluation | `e5780e3879a67e9cc61252c795bfaf6cf7b5ddf70d9b9d44399bd61c20f75194` |
 
-Local ignored evidence is under `build/pcc-evaluation-2026-11-04/`: exact fixtures, untouched final
+Local ignored evidence is under `build/evidence/pcc-evaluation-2026-11-04/`: exact fixtures, untouched final
 outputs, timings, request counts, manual scores, source snapshots, and safe smoke logs. Its
 `repeat-long-source/` and `revised-policy/` subdirectories retain the separate follow-up runs and
 per-request traces. These are local diagnostic artifacts, not required repository links or published

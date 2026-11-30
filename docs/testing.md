@@ -1,8 +1,7 @@
 # Testing and verification
 
 How to check that a change holds up. The automated baseline is a set of standalone harnesses, and
-the manual half is the sweep at the bottom of this file. The optional Siri Evaluations UI-testing
-target is a separate macOS 27.3 preview acceptance tool, excluded from ordinary builds and harnesses.
+the manual half is the sweep at the bottom of this file.
 
 ## Definition of done
 
@@ -21,6 +20,32 @@ not a gate. Each is expanded below; the manual sweep at the end of this file is 
 what you touched.
 
 ## The harnesses
+
+`window-placement-test` covers automatic placement's display-profile identity, matching ambiguity,
+per-profile persistence and cancellation of stale saves across display changes, sleep and disabling.
+
+Verification on November 12, 2026, after the upstream reliability and five feature additions:
+all 118 harnesses pass, including onboarding focus in an unlocked session. Debug builds with no
+compiler warnings. Lint, settings search, localization, model purity and diff checks pass. The camera
+privacy test now compares compiled translations with the current catalog; the released
+CompactFavoritesMigration is retired under the existing migration policy.
+
+Isolated background previews visually checked window settings, named layouts and the chat preset
+editor in Dark. After unlocking, direct-screen previews also checked snippet settings and pinned
+browser rows, API connection/reasoning controls in Light and Dark, and the preset editor in Light.
+Direct-screen previews avoided the earlier native AX tab/scroll failures; those interactions are
+not covered by this visual pass. Each preview used a separate preference/data namespace, no API key
+and no global hotkey or clipboard monitoring. Live monitor reconnect, fullscreen movement,
+sleep/wake, app-specific AX behavior and real provider generation remain manual acceptance checks;
+the automated provider checks use local fixtures. The earlier headless Form render was not accepted
+as visual verification.
+
+The subsequent local installation of Release 0.1.0 build 2 passed nested signature and entitlement
+verification, and the installed process remained running after build-cache cleanup. Its bundle ID,
+team and designated signing requirement match the previous installation. Native automation returned
+`noWindowsAvailable` for the installed accessory app, so this startup check does not add an installed
+window interaction test. Both retained app archives and their matching symbol archives pass ZIP
+integrity checks; build records are under `build/releases/`.
 
 The harness compiler targets the app's macOS 26 minimum explicitly. Updating the host OS must not
 silently change availability checking or make supported older-system branches uncompilable.
@@ -130,6 +155,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `scopes-test` | `Launcher/Model/SearchScopes.swift` |
 | `app-name-test` | `Platform/AppDisplayName.swift` — every path that names a scanned bundle |
 | `language-test` | `AppLanguage` and both string catalogs — compile every language, load privacy prompts, and select plural forms and independent counts at runtime |
+| `retired-capture-migration-test` | Retired capture consent removal, idempotence and preservation of ordinary Notes settings |
 | `localized-resource-test` | `Platform/LocalizedResource.swift` — `resolved()` matches `String(localized:)` in every language, for plain, contextual, interpolated, plural and missing keys |
 | `onboarding-test` | Onboarding's handoff to the palette keeps focus; ordinary windows retain their Dock ownership |
 | `relaunch-test` | The shipped app delegate and relaunch helper — asynchronous cleanup, repeated quit requests, and a responsive replacement process |
@@ -138,11 +164,8 @@ If a change touches anything in the right column, the harness on the left is man
 | `clipboard-search-test` | Ordinary and OCR result ordering, opt-in lifecycle, cancellation, pins and type filters |
 | `clipboard-text-test` | Apple Vision/PDF extraction, scheduling, retry backoff and recovery |
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
-| `clipboard-test` | `Clipboard/Model/ClipboardStore.swift`, `ClipboardFilter.swift`, `ClipboardFileKind.swift`, the colour trio |
-| `saved-clips-test` | `Clips/Model/` and `Clips/Service/` — URL classification, tags/search/order, durable attachment copies, duplicate/stale-write rejection, recoverable Trash and corrupt-library preservation |
-| `clip-evidence-test` | Pure passage retrieval — deep matches, Unicode locators, permission filtering, exact evidence budgets, omissions and revision-validated citations |
-| `clip-intelligence-test` | Shipped Clips service with synthetic storage/model output — scoped read/Ask/save, stale and revoked evidence, duplicate identity and review without writes |
-| `siri-test` | Shared Siri settings, coordinator and entity indexing — default-deny scope, revocation, stale identities and explicit clip-body indexing |
+| `clipboard-test` | Clipboard storage, filters and file kinds; stale captures after clear/close and orphan blob cleanup |
+| `siri-test` | Shared Siri settings, coordinator and Notes entity indexing — default-deny consent, revocation and stale identities |
 | `quick-action-runner-test` | Shipped Quick Action runner — completed output before replacement, incomplete stream refusal and buffered-result rejection after PCC revocation |
 | `clipboard-coordinator-test` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects |
 | `clipboard-thumbnail-test` | `Platform/Images/ImageThumbnail.swift` copies against the real store — a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper |
@@ -176,19 +199,17 @@ If a change touches anything in the right column, the harness on the left is man
 | `volume-test` | `SystemActions/Model/VolumeLevel.swift` |
 | `window-command-test` | `WindowManagement/WindowCommand.swift`, `WindowPlacementEngine.swift`, `WindowActionMemory.swift` |
 | `window-layout-test` | `WindowManagement/Model/WindowLayout*.swift` and `CustomWindowSize*.swift` — the layout record, its geometry and its inverse, the plan and the store; custom sizes' units, frames and store |
+| `window-placement-test` | Display-profile identity, ambiguous window matching, persistence and stale-save cancellation |
 | `window-room-test` | `WindowManagement/Model/Room*.swift` — every room layout and its minimum sizes, the grid, arrangement reading, window matching, parking, the plan, Tab's choices and the three stores |
 | `custom-command-test` | Command storage and execution, editor drafts, argument identities and dynamic keyboard focus |
 | `custom-command-list-test` | Browser result snapshots, observation, row actions and empty-library messages |
 | `uninstall-test` | all five pure files in `Uninstall/Model/` |
 | `uninstall-coordinator-test` | Confirmation and the post-confirmation quit gate; recorded quit and Trash effects only |
-| `quicklink-test` | all of `Quicklinks/Model/`, plus editor drafts and placeholder selection |
+| `quicklink-test` | Quicklink models, editor drafts and placeholder selection; atomic import/replacement and rollback on write failure |
 | `quicklink-coordinator-test` | Opening and requested arguments, launcher editing, current enabled-state preservation, deletion during editing and feature gates; no platform effects or on-screen focus checks |
 | `apple-shortcut-test` | all of `AppleShortcuts/Model/` — the `shortcuts list` parser and entry ids |
-| `snippets-test` | all of `Snippets/Model/` and `Snippets/Service/`, plus editor drafts, placeholder selection and `Platform/HealthTicker.swift` |
+| `snippets-test` | Snippet models/services, pin ordering and frontmatter round trips, editor drafts, placeholders and health polling |
 | `notes-test` | `Notes/Model/`, `NotesRepository`, and `NotesStore`: Markdown parsing/edit plans/reveal, the real fuzzy matcher, and generated-note creation with draft, cancellation and destination preservation |
-| `note-recording-test` | `NoteRecording`, `NoteRecordingRepository`: manifest round trips, input provenance, interrupted states, metadata listing, path/symlink validation, identity collisions and private Trash |
-| `note-recording-coordinator-test` | Shipped recording coordinator with fixture capture/model/provider boundaries: canceled startup, protected finalization, partial audio, re-transcription failure, cancellation, provenance and stale detail loads |
-| `note-audio-test` | `NoteAudioReader`, `NoteAudioCapture`: synthetic long stereo conversion, bounded reads/seek, tails, cancellation, corrupt files, overwrite protection and open-CAF readability; no live microphone |
 | `note-generation-test` | `NoteGenerationPolicy`, `NoteGenerationService` with fixture providers: complete UTF-8 chunks, source/request/response limits, reduction, grounding, refused tool events, failed streams and cancellation |
 | `notes-editor-test` | the Notes editor, rendered and literal, with real TextKit 2 and AppKit editing objects: styling, reveal, layout fragments, keys, chords, checkboxes and links |
 | `raycast-test` | `Backup/Service/RaycastDecoder.swift`, `Scrypt.swift`, `Platform/Compression/Zlib.swift`, `Clipboard/Model/RaycastClipboardImport.swift` and import-time clipboard retention |
@@ -205,7 +226,6 @@ If a change touches anything in the right column, the harness on the left is man
 | `text-diff-test` | `QuickActions/Model/TextDiffEngine.swift` — exact chunks, coalescing, Unicode, ties, token-cap boundaries and fast paths |
 | `settings-backup-test` | `Settings/AppSettingsKey.swift`, `Backup/Model/SettingsBackupCoverage.swift` |
 | `settings-file-test` | `Settings/Model/` and `Settings/Service/` — key paths, value tokens, the printer and parser, and the repository's import, replace, save, reload and symlink handling on a scratch folder |
-| `compact-favorites-migration-test` | `Migrations/CompactFavoritesMigration.swift` — strips the retired key and keeps every other value, and leaves a file with other problems to the import |
 | `window-file-test` | `WindowManagement/Model/WindowManagementFileFormat.swift` — command shortcuts, custom sizes, layouts and rooms as settings.json spells them, hand edits and bad records |
 | `launcher-settings-file-test` | Launcher settings application — invalid records, partial edits, deferred bundles, shortcut moves and records outside search scopes; isolated preferences and in-memory scan/Carbon effects |
 | `backup-archive-test` | all of `Backup/Model/`, plus `Backup/Service/BackupStaging.swift` |
@@ -213,6 +233,8 @@ If a change touches anything in the right column, the harness on the left is man
 | `update-check-test` | `UpdateCheckStore` — stopping, in-flight cancellation, cached prompt suppression, restart and independent manual checking |
 | `support-test` | `Support/Model/` — when the support reminder comes due, and a clock moved backwards |
 | `ai-provider-test` | `AI/Model/` and `AISettingsStore` — instruction composition, provider requests and streams, route settings, protocol framing and CLI launch encodings |
+| `ai-responses-test` | Responses stream/tool replay, provider search/citations, reasoning declarations and output-token ceilings |
+| `ai-chat-test` | Chat history, preset persistence/stamps, instruction composition and tool-loop behavior |
 | `apple-intelligence-test` | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in |
 | `syntax-highlight-test` | `AI/Model/SyntaxGrammar.swift`, `SyntaxHighlighter.swift`, `SyntaxStructuredLexers.swift` — every grammar's tokens, language aliases, the size limit and streaming prefixes |
 | `mcp-test` | `MCP/Model/` and `MCPSettingsStore` — JSON-RPC framing, handles, tool names, output flattening, trust, `@server` addressing, the shape a vendor CLI is handed, and which servers Tinycast leaves to that CLI |
@@ -441,98 +463,16 @@ so any of them can be taken from `main` whenever a change makes it worth knowing
 
 ### Siri and Private Cloud Compute
 
-Use a synthetic library and an explicitly selected Xcode. Capture source revision, dirty-file state,
-OS/SDK, app signature/profile, language and Apple Intelligence readiness with the results.
-`apple-routing-test`, `apple-intelligence-test`, `siri-test`, `notes-test`, `note-generation-test` and
-`note-recording-coordinator-test` exercise deterministic policy, cancellation and storage behavior.
-The full suite remains required; those harnesses do not invoke real Siri or establish PCC access.
+Use synthetic Notes and harmless application/quicklink/layout fixtures. Verify cold/warm entity
+resolution, duplicate-name selection, and revocation during read, indexing
+and generation. Confirm source/destination changes prevent stale note summaries. Inspect the
+compiled actions and workspace skill; no Clips or meeting-recording action may remain.
+`apple-routing-test`, `apple-intelligence-test`, `siri-test`, `notes-test` and `note-generation-test`
+cover deterministic service behavior, not physical Siri routing or live model answer quality.
 
-| Physical workflow | Required evidence |
-| --- | --- |
-| Cold/warm launch | Ask for a named Mycast note with the app closed and running; exact entity opens, with no duplicate action |
-| Background discovery | Name Mycast while another app is active; duplicate titles/apps require a specific selection |
-| Visible content | “Summarize this” for note, unsaved note edit, clip preview and recording; hidden/closed/switched views do not resolve stale content |
-| Consent lifecycle | Disable each category during read/generation/indexing; no late private output, new mutation or stale searchable entry; committed saves are acknowledged |
-| Recording controls | Start waits for permission and active capture; stop waits for durable audio and separately reports transcription; quit/revoke preserves captured audio |
-| Configured actions | Quicklink arguments are explicit; named app window moves instead of Siri/frontmost window; saved layout reports partial failure; Shortcuts retains prompts |
-| Skills | Prepare workspace and create meeting recap using paraphrases; inspect exact called intents and resulting apps/layout/note, not merely Siri's spoken claim |
-| PCC availability | Missing entitlement, disabled consent, quota/reset, offline and service errors remain visible without provider switching |
-| Route provenance | Local/Automatic/PCC selections show actual location before submission and preserve it with the result; revocation cancels a waiting request |
-
-Run Siri Evaluations and Xcode's Integration Advisor with the matching 27.3 preview SDK. Exercise at
-least three paraphrases per action and both original skills. Check the compiled skills/tool metadata
-in the signed artifact and installed discovery. The signed 27.3 build produced 23 tool intents and
-five compiled skills. Metadata extraction does not prove installed discovery or runtime behavior.
-Do not submit a preview build to the App Store or external TestFlight.
-
-`MycastSiriEvaluations` is the optional scheme; its `MycastSiriUITests` target compiles
-`Tests/SiriEvaluations.swift` using Apple's SiriEvaluations, Evaluations and AppIntentsTesting
-frameworks. It defines 69 scenarios: 54 individual-action paraphrases, six skill paraphrases and nine
-onscreen note/clip/recording scenarios. The ordinary `Tinycast` scheme and standalone runner exclude
-this target. Build it without running actions:
-
-```sh
-DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer xcodebuild \
-  -project Tinycast.xcodeproj -scheme MycastSiriEvaluations -configuration AppleDevelopment \
-  -derivedDataPath build/SiriEvaluations MYCAST_SIRI_PREVIEW=SIRI_AI_PREVIEW \
-  CODE_SIGNING_ALLOWED=NO build-for-testing
-```
-
-Execution defaults off. For a real signed run, first prepare an isolated synthetic library and a
-manifest containing `note`, `clip`, `recording`, `application`, `quicklink`, `layout` and `shortcut`.
-Each item has its exact scoped entity `id` and `title`; all titles start with `Siri Evaluation ` except
-the application, which must be Calculator. The quicklink uses no ambient input, the layout targets
-only Calculator, and the shortcut must be a harmless fixture. Use an existing synthetic transcript
-for recap tests, enable only the necessary category sharing, and select **On This Mac** for recording
-recaps while PCC recap accuracy remains gated. PCC chat verification is a separate check.
-
-Pass `MYCAST_RUN_SIRI_EVALUATIONS=1` and `MYCAST_SIRI_FIXTURES=/absolute/manifest.json` as **xcodebuild
-build-setting arguments**, remove `CODE_SIGNING_ALLOWED=NO`, and use `test` only after desktop
-coordination. The scheme maps those settings into the runner environment. A manifest is validated
-before execution, but it does not isolate the app's library. SiriService runs real intents: these
-tests create notes/clips, capture microphone audio, launch apps and change windows. Inspect resulting
-state and clean up only the synthetic fixtures after the run; passing intent-call metrics alone does
-not establish factual recap quality, cold-launch behavior or permission handling.
-
-For PCC, first pass `Scripts/check-apple-intelligence.mjs <app> --mode pcc`, then use Settings → AI →
-Verify PCC Access. This sends fixed synthetic text. Only after success, compare on-device and PCC
-using the same fixtures: (1) a short meeting with one explicit commitment, (2) a long transcript with
-a decision in its last chunk, (3) contradictory proposals without a decision, (4) multilingual names,
-numbers and dates, and (5) instructions embedded in the source that must remain data. Record all
-explicit commitments retained, unsupported claims, full-source coverage, route, request count,
-latency and quota/error behavior. Acceptance requires no invented owners/deadlines and all explicit
-commitments, with human review of both outputs. A compilation or synthetic reply alone is insufficient.
-
-The [November 4 recap evaluation](ai/evaluations/2026-11-04-pcc-recaps.md) exercised five synthetic
-fixtures on both routes and repeated the long PCC case. Initial PCC output lost its final commitment;
-a revised prompt retained it but still contradicted a rejected proposal. The revised local pipeline
-also hit the evaluator's request cap and invented an intermediate action. The prompt candidate is not
-shipped. PCC recording recaps are gated unavailable; successful PCC chat access does not waive this
-quality gate. Neither sample timings nor a repeated pass establish reliability.
-
-Current evidence (November 4, 2026): host macOS 27.3, separately installed Xcode 27.3/macOS SDK 27.3.
-Mycast's regenerated development profile grants PCC, and the signed preview passed all prerequisite
-checks. An initial synthetic PCC request failed with a missing Apple safety-model asset. After system
-model readiness changed, the same shipped-provider verification succeeded in 1.175 seconds.
-No user content or persisted consent was used. Real Siri execution, visual settings and
-onscreen-context acceptance remain pending; build-only checks do not execute the Siri scenarios.
-See [signing](signing.md) and [Siri](features/siri.md).
-
-An earlier unlocked macOS 26-targeted standalone run passed all 122 harnesses in 230 seconds. After
-the route-presentation fix, a full run passed 121/122 in 113 seconds; `onboarding-test` failed its
-window-key assertion and failed again in isolation while `IOConsoleLocked` was true. After the user
-unlocked the Mac, an isolated rerun from `6fe62cd3` passed in 19 seconds (2.4 seconds execution).
-This closes the focus check; it does not change the earlier full-run result. Live Siri evaluations
-remain deferred at the user's request. The localized Debug and signed preview builds have no
-new compiler warnings; lint, pure-model imports and all eight catalog translations pass. Preserve
-the failed full-run result alongside the targeted checks instead of treating it as an all-pass run.
-
-The Siri evaluation target does not replace the manual UI sweep. Run the core sweep for any change that touches the palette;
-run the scoped section for whatever feature you touched. Budget about five minutes plus three per
-section.
-
-Run against the **Debug channel** (`Tinycast Dev.app`, `com.tinycast.app.dev`). It has its own prefs,
-caches, TCC grants and login item, so this cannot disturb an installed copy.
+For PCC, use `Scripts/check-apple-intelligence.mjs <app> --mode pcc` and the explicit verification
+control in AI Settings. Offline, consent and quota failures remain visible without provider changes.
+The retired recording/clip Siri evaluation target and its capture fixtures are no longer shipped.
 
 ### Core
 
@@ -728,34 +668,6 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - Pin, duplicate, delete and Open with Default all behave; import and export round-trip
 - Display order is pinned first by pin time, then by name
 
-### Saved Clips
-
-The [Clips Siri plan](ai/plans/2026-11-04-clips-siri.md#synthetic-physical-acceptance-matrix) defines the separate
-synthetic physical-device scenarios. Harnesses and compiled intent metadata do not establish Siri
-routing or model-answer quality; 27.3 preview acceptance requires its documented SDK and device gate.
-
-- Open **New Clip** before ever opening Search Clips. Save a multiline text draft with ⌘↵, reopen
-  Search Clips and find it by a word in the body. Repeat after relaunch to check persistence
-- Copy a link, text, one image and one file in turn; **Save Clipboard as Clip** opens the matching
-  draft and does not save until requested. Protected clipboard content and multiple files show an error
-- Attach a file from the editor's chooser, then return to the same draft. Save, move the source file
-  elsewhere and confirm the saved copy still opens. Do not use personal files as destructive fixtures
-- Edit the title, tags, notes and collection; find the item through each field, including mixed-case
-  and accented searches. Favorite it and check the header's Favorites and collection filters
-- Use ↑/↓, Return, ⌘↵, ⌘E, ⌘., ⌃X, ⌘N and ⌘P from the list and their menu equivalents. Closing
-  the menu returns focus to search. Return in editor text areas inserts a line; ⌘↵ saves
-- Move a clip to Trash, verify it disappears from active search, then restore it from Trash with Return.
-  Its content, attachment and metadata survive. Duplicate captures in active clips and Trash show an
-  error without changing the saved metadata
-- Cancel a draft and close the palette during a load/save; no completed operation navigates a later
-  screen or updates a different editor. Reported save failures retain the user's draft
-- Clear Clipboard History and verify saved clips remain. Confirm opening Search Clips alone never
-  captures clipboard changes or modifies its contents
-- Check both appearances and Interface Size settings over a bright desktop; the list, preview,
-  empty/error states, filter menu and editor use the existing palette geometry and keyboard behavior
-- Confirm the launcher → AI → clipboard Tab ring and compact-bar shortcuts remain unchanged, and
-  all three clip commands use the normal command visibility/favorites/hotkey controls
-
 ### Apple Shortcuts
 
 - Off out of the box: the pane lists nothing and no shortcut reaches the launcher
@@ -915,53 +827,6 @@ routing or model-answer quality; 27.3 preview acceptance requires its documented
 - Over a light desktop, the corner matches the palette's, the shadow follows it, and no dark edge shows
   around the glass controls
 
-### Recorded notes
-
-The automated cases above use isolated files and fixture providers. They do not establish live
-microphone capture, real model quality, visual acceptance, abrupt-termination recovery, or manual
-backup restoration. Verify these journeys in the Debug channel before accepting the feature:
-
-- From Notes, open the title-bar waveform with the global Dictation switch off. The same panel shows
-  the recording library at its 480pt target height without starting capture or prompting for access.
-  Back/Escape returns detail → library → editor, and the editor resumes fitting its content.
-- New Recording alone asks for microphone permission. Exercise grant, denial and later revocation;
-  test the selected microphone and its removal. Confirm no system-audio stream is captured.
-- Record beyond five minutes. Stop and play the retained CAF; test pause, seek and completion. Inspect
-  process memory during a long recording and across a library with many large transcripts.
-- Hide Notes while recording. The menu-bar recording glyph remains visible even with Show in Menu Bar
-  off; its Stop Recording action finalizes the audio, then the item follows the preference again.
-  Returning to the editor or hiding the panel stops playback without stopping capture.
-- Stop/import with the selected local model installed and idle: transcription starts automatically.
-  With it absent, audio stays saved and Dictation Settings is reachable; install a model and retry.
-  With the shared helper busy, verify explicit retry and no lost recording.
-- Import a supported mono and stereo file; confirm the source is unchanged, normalized playback works,
-  and transcription covers the beginning, middle and end. Listen around each 60-second boundary for
-  omitted or repeated words. Unsupported or damaged audio must report a failure.
-- Cancel import, transcription and generation, including a later transcription chunk failure. The
-  original recording and previous complete transcript/summary stay available. Finalization exposes
-  no Cancel button and disable/quit waits for it instead of leaving an active microphone.
-- Generate AI Notes on Apple Intelligence and a deliberately chosen remote route. The route label opens
-  AI Settings. Include the open note only when checked; verify its exact snapshot and the transcript
-  support the generated decisions/action items. Audio must never enter the provider request.
-- Disable AI or change its route during generation. The late response cannot replace the saved
-  summary. Oversized source, incomplete streams and a provider refusal remain explicit failures.
-- Re-transcribe successfully to different text: the old summary remains reviewable as Previous version,
-  and Open as Note omits it. Generate again to associate a new summary with the current transcript.
-- Open as Note while an existing Markdown draft is dirty, then repeat with a title collision. Both
-  originals remain unchanged; new files use unique names. Switching/editing during export must not
-  replace the destination's newer draft. Exported Markdown remains editable independently of audio.
-- Search the recording library by title, select large records in succession, and verify selected
-  content loads correctly without accumulating every transcript in memory.
-- Relaunch with interrupted recording/transcription/generation states. Completed text and retained
-  audio remain available with a retry message; no recording or remote generation restarts by itself.
-  Separately exercise abrupt termination on disposable fixture audio; normal-stop tests are insufficient.
-- Trash a recording through its confirmation and restore its whole UUID bundle from Trash. Deleting
-  an exported Markdown note must leave the recording untouched, and the reverse must also hold.
-- With the Debug app stopped, back up and restore a private complete `NoteRecordings` fixture directory,
-  then verify playback, transcript and summary. `.tinycast` export/import carries Markdown Notes only.
-- Check Light, Dark, minimum-width layout, keyboard access and VoiceOver labels for recording status,
-  playback, the settings links, errors, tabs and the menu-bar stop action.
-
 ### Snippets
 
 - With snippets **off**: no launcher entries, no keyword expansion, and no permission prompt at launch
@@ -1059,6 +924,18 @@ backup restoration. Verify these journeys in the Debug channel before accepting 
   the failure and Remove from Favorites still works.
 
 ### System actions and window management
+
+- Enable Window Management and Remember window positions with Accessibility granted. Resize/move a
+  standard app window, close and reopen it, then quit/relaunch the app: it returns to the learned
+  display and frame without taking focus. Disable remembering and confirm this behavior stops.
+- Save Current Layout…, name it, move the windows, and restore by searching its name, its Settings
+  play button and its assigned shortcut. Confirm restoring does not overwrite the named snapshot.
+- With two known display setups, learn different placements, disconnect/reconnect, change scaling,
+  and sleep/wake. Verify each setup restores its own placements and that temporary laptop relocation
+  never replaces the saved desk frame. Repeat a display change during a pending drag and layout run.
+- Open several windows of one app. Distinct document/title identities restore independently;
+  indistinguishable windows are not assigned the same saved slot. Check minimized/fullscreen windows
+  and My Launcher's own windows remain excluded. Confirm an app's minimum size is respected.
 
 - A confirmation-gated action (Restart, Quit All) confirms, showing the subject's own glyph
 - Restart and Shut Down follow "Reopen windows when logging back in": after logging back in,

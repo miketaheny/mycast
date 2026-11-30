@@ -3,7 +3,6 @@ import Foundation
 enum AppleAIWorkload: Sendable {
     case chat
     case textTransformation
-    case recordingNotes
 }
 
 enum AppleAIRoutingPolicy {
@@ -12,17 +11,12 @@ enum AppleAIRoutingPolicy {
     static let localOutputTokens = 1_024
     static let tokenReserve = 256
 
-    static func unavailability(for selection: AIModelSelection, workload: AppleAIWorkload) -> String? {
-        guard workload == .recordingNotes,
-            selection == .appleAutomatic || selection == .privateCloudCompute
-        else { return nil }
-        return String(localized: "Private Cloud Compute recording recaps are unavailable pending accuracy validation.")
-    }
+
 
     static func selection(
         workload: AppleAIWorkload, inputBytes: Int, localFits: Bool
     ) -> AIModelSelection {
-        if workload == .recordingNotes || inputBytes > localByteLimit || !localFits {
+        if inputBytes > localByteLimit || !localFits {
             return .privateCloudCompute
         }
         return .appleIntelligence
@@ -49,7 +43,7 @@ enum AppleAIRoutingPolicy {
         !request.webSearch && request.tools.isEmpty
             && request.messages.allSatisfy {
                 $0.images.isEmpty && $0.documents.isEmpty && $0.toolCalls.isEmpty
-                    && $0.toolResult == nil
+                    && $0.toolResult == nil && $0.responseItems.isEmpty
             }
     }
 }

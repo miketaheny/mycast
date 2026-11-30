@@ -1,5 +1,7 @@
 # Recorded notes within Mycast Notes
 
+Status: Retired by the user’s November 4, 2026 request to remove launcher capture integrations. This document is historical.
+
 Date: 2026-11-04  
 Status: Implemented in the working tree; live audio/model and visual acceptance remain pending.  
 Supersedes: None.

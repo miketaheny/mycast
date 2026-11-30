@@ -49,7 +49,7 @@ final class SiriLauncherService {
             let shortcuts = try await shortcutCoordinator.currentLibrary()
             guard permits() else { throw SiriFailure.disabled }
             return shortcuts.map { SiriRecord(id: $0.id.uuidString, kind: .appleShortcut, title: $0.name) }
-        case .note, .clip, .recording: return []
+        case .note: return []
         }
     }
 

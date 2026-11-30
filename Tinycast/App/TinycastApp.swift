@@ -27,6 +27,30 @@ struct TinycastApp: App {
         } label: {
             CalendarMenuBarLabel(appName: appName)
         }
+
+        MenuBarExtra(isInserted: tilingMenuBarInsertion) {
+            TilingMenuBarMenu()
+                .environment(AppCore.shared)
+                .environment(AppCore.shared.settings)
+        } label: {
+            TilingMenuBarLabel()
+                .environment(AppCore.shared)
+                .environment(AppCore.shared.settings)
+        }
+    }
+
+    private var tilingMenuBarInsertion: Binding<Bool> {
+        let settings = AppCore.shared.settings
+        let isInserted = settings.tilingEnabled && settings.tilingMenuBarStyle != .off
+        return Binding(
+            get: { isInserted },
+            set: { inserted in
+                if inserted {
+                    if settings.tilingMenuBarStyle == .off { settings.tilingMenuBarStyle = .full }
+                } else if settings.tilingEnabled && settings.tilingMenuBarStyle != .off {
+                    settings.tilingMenuBarStyle = .off
+                }
+            })
     }
 
     /// Read in `body` for Observation; SwiftUI echoes the binding back, so only a change writes.

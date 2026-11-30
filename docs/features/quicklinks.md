@@ -12,6 +12,9 @@ every shortcut without re-registering.
 
 ## Invariants
 
+- Import append and replacement commit in one SQLite transaction and publish one snapshot. A failed
+  write rolls back the full import, preserving the previous collection on disk and in memory.
+
 - **Quicklinks are authored data, and their store never deletes.** A database that will not open is
   **reported, never discarded** — `ClipboardStore`'s delete-and-recreate is only sound because history is
   regenerable, and a link library is not. The database lives in **Application Support**, not Caches.

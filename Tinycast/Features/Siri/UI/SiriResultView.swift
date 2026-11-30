@@ -18,7 +18,7 @@ struct SiriSearchResultView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            Text("Found \(titles.count) items in Mycast").font(.headline)
+            Text("Found \(titles.count) items in My Launcher").font(.headline)
             ForEach(Array(titles.prefix(5).enumerated()), id: \.offset) { _, title in
                 Text(title).lineLimit(1)
             }

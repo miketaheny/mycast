@@ -161,8 +161,21 @@ thinking off.
 **Settings → AI → Web search** is off by default. Your prompts are only sent to a search engine after
 you turn it on.
 
-It works with **Codex** and with **OpenRouter** models. Searches appear inline in the reply with the
-query that was used, and sources are linked by name.
+It works with **Codex**, **OpenRouter**, direct **OpenAI API** and **Anthropic Claude** connections
+where the selected model supports search. Searches appear inline in the reply, with clickable source
+links. Direct OpenAI uses Responses; custom OpenAI-compatible endpoints keep Chat Completions.
+
+## Chat presets and reasoning
+
+In **Settings → AI → Chat Presets**, save a name, instructions, an optional model and tool choices.
+Pick a preset from the composer before sending the first message. Existing conversations keep a
+snapshot, so changing or deleting a preset does not rewrite their instructions. Presets do not apply
+to On This Mac, Automatic or Private Cloud Compute, and are not carried in settings backups.
+
+API connection editors can declare the reasoning levels supported by each selected model. The
+model's reasoning menu then offers those levels; **Default** leaves the provider's choice intact.
+Anthropic catalog capabilities can fill in the supported levels automatically. Output limits remain
+bounded by the caller's request, including requests from other features.
 
 ## Attachments
 

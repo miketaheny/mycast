@@ -28,7 +28,6 @@ open with an `## Invariants` section; read it before changing anything in that a
 [Siri and App Intents](features/siri.md) ·
 [quick actions](features/quick-actions.md) ·
 [clipboard](features/clipboard.md) ·
-[saved clips](features/clips.md) ·
 [calculator](features/calculator.md) ·
 [calendar](features/calendar.md) ·
 [camera](features/camera.md) ·
@@ -45,6 +44,7 @@ open with an `## Invariants` section; read it before changing anything in that a
 [window management](features/window-management.md) ·
 [window layouts](features/window-layouts.md) ·
 [rooms](features/window-rooms.md) ·
+[tiling & workspaces](features/tiling.md) ·
 [custom commands](features/custom-commands.md) ·
 [uninstall](features/uninstall.md) ·
 [backup](features/backup.md) ·
@@ -53,12 +53,6 @@ open with an `## Invariants` section; read it before changing anything in that a
 [Raycast extensions](features/extensions.md) ·
 [updates](features/updates.md) ·
 [support](features/support.md)
-
-## Development plans
-
-[Recorded notes and Siri AI 27.3](ai/plans/2026-11-04-recorded-notes-siri.md) adapts Pensiv's plan to
-Mycast's existing Notes, dictation and AI services. It separates inspected implementation from planned
-work and physical acceptance; the feature docs above remain the authority for current behavior.
 
 ## Contributing
 

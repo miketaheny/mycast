@@ -182,12 +182,6 @@ final class LauncherCoordinator {
             paletteCoordinator.togglePalette(mode: .calculatorHistory)
         case .clipboardHistory:
             paletteCoordinator.togglePalette(mode: .clipboard)
-        case .saveClip:
-            core.clipCoordinator.createClip()
-        case .saveClipboardAsClip:
-            core.clipCoordinator.createClip(fromClipboard: true)
-        case .searchClips:
-            core.clipCoordinator.openLibrary()
         case .pasteSequentially:
             core.clipboardCoordinator.pasteNextInSequence()
         case .searchEmoji:
@@ -242,6 +236,95 @@ final class LauncherCoordinator {
             core.roomCoordinator.showRooms()
         case .createRoom:
             core.roomCoordinator.createRoom()
+        case .switchWorkspace:
+            core.tilingCoordinator.showWorkspacesPalette()
+        case .tilingTogglePause:
+            dismissPalette()
+            core.tilingCoordinator.togglePause()
+        case .tilingPreviousWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.backAndForth()
+        case .tilingNextWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.stepWorkspace(direction: 1)
+        case .tilingPrevWorkspaceStep:
+            dismissPalette()
+            core.tilingCoordinator.stepWorkspace(direction: -1)
+        case .tilingMoveWindowNextWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.moveFocusedWindowStep(direction: 1, follow: false)
+        case .tilingMoveWindowPrevWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.moveFocusedWindowStep(direction: -1, follow: false)
+        case .tilingMoveWorkspaceNextDisplay:
+            dismissPalette()
+            core.tilingCoordinator.moveWorkspaceToNextDisplay()
+        case .tilingFocusNextWindow:
+            dismissPalette()
+            core.tilingCoordinator.focusCycle(backwards: false)
+        case .tilingFocusPreviousWindow:
+            dismissPalette()
+            core.tilingCoordinator.focusCycle(backwards: true)
+        case .tilingFocusLeft:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.left)
+        case .tilingFocusDown:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.down)
+        case .tilingFocusUp:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.up)
+        case .tilingFocusRight:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.right)
+        case .tilingMoveTileLeft:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.left)
+        case .tilingMoveTileDown:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.down)
+        case .tilingMoveTileUp:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.up)
+        case .tilingMoveTileRight:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.right)
+        case .tilingToggleSplitAxis:
+            dismissPalette()
+            core.tilingCoordinator.toggleSplitAxis()
+        case .tilingShrinkTile:
+            dismissPalette()
+            core.tilingCoordinator.resizeTile(delta: -TilingLayoutTree.keyboardResizeStep)
+        case .tilingGrowTile:
+            dismissPalette()
+            core.tilingCoordinator.resizeTile(delta: TilingLayoutTree.keyboardResizeStep)
+        case .tilingBalanceSplit:
+            dismissPalette()
+            core.tilingCoordinator.balanceSplit()
+        case .tilingToggleFullscreenLayout:
+            dismissPalette()
+            core.tilingCoordinator.toggleFullscreenLayout()
+        case .tilingToggleFloat:
+            dismissPalette()
+            core.tilingCoordinator.toggleFloat()
+        case .tilingTogglePin:
+            dismissPalette()
+            core.tilingCoordinator.togglePin()
+        case .tilingMarkScratchpad:
+            dismissPalette()
+            core.tilingCoordinator.markOrUnmarkScratchpad()
+        case .tilingToggleScratchpad:
+            dismissPalette()
+            core.tilingCoordinator.toggleScratchpad()
+        case .tilingOpenSwitcher:
+            dismissPalette()
+            core.tilingCoordinator.openWorkspaceSwitcher()
+        case .tilingRetile:
+            dismissPalette()
+            core.tilingCoordinator.retileNow()
+        case .tilingRestoreParked:
+            dismissPalette()
+            core.tilingCoordinator.restoreAllParkedWindows(showConfirmation: true)
         case .createQuicklink:
             quicklinkCoordinator.editQuicklink(nil)
         case .createCustomCommand:

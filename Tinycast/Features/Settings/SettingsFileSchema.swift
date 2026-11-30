@@ -6,19 +6,21 @@ enum SettingsFileSchema {
     static func bindings(
         settings: AppSettings, ai: AISettingsStore, quickActions: QuickActionSettingsStore,
         shortcuts: HotKeySettingsFile, launcher: LauncherSettingsFile,
-        windowManagement: WindowManagementSettingsFile
+        windowManagement: WindowManagementSettingsFile, tiling: TilingSettingsFile
     ) -> [SettingsFileBinding] {
         SettingsFileKey.allCases.map { key in
             binding(
                 for: key, settings: settings, ai: ai, quickActions: quickActions,
-                shortcuts: shortcuts, launcher: launcher, windowManagement: windowManagement)
+                shortcuts: shortcuts, launcher: launcher, windowManagement: windowManagement,
+                tiling: tiling)
         }
     }
 
     private static func binding(
         for key: SettingsFileKey, settings: AppSettings, ai: AISettingsStore,
         quickActions: QuickActionSettingsStore, shortcuts: HotKeySettingsFile,
-        launcher: LauncherSettingsFile, windowManagement: WindowManagementSettingsFile
+        launcher: LauncherSettingsFile, windowManagement: WindowManagementSettingsFile,
+        tiling: TilingSettingsFile
     ) -> SettingsFileBinding {
         func bind<Root: AnyObject, Value: SettingsFileValue>(
             _ root: Root, _ path: ReferenceWritableKeyPath<Root, Value>,
@@ -116,12 +118,14 @@ enum SettingsFileSchema {
             }
         case .snippetsShowInLauncher: return bind(settings, \.snippetsShowInLauncher)
         case .snippetsFolder: return bind(settings, \.snippetsFolder, accept: folder)
+        case .snippetDefaultAction: return bind(settings, \.snippetDefaultAction)
         case .snippetsCommands: return launcher.commandsBinding(for: key, owner: .snippets)
         case .navigationEnabled: return bind(settings, \.navigationEnabled)
         case .menuSearchShowsAppleMenu: return bind(settings, \.menuSearchShowsAppleMenu)
         case .menuSearchDisabledApps: return bind(settings, \.menuSearchDisabledApps)
         case .navigationCommands: return launcher.commandsBinding(for: key, owner: .navigation)
         case .windowManagementEnabled: return bind(settings, \.windowManagementEnabled)
+        case .windowPlacementEnabled: return bind(settings, \.windowPlacementEnabled)
         case .windowManagementShowInLauncher:
             return bind(settings, \.windowManagementShowInLauncher)
         case .windowGap:
@@ -129,6 +133,8 @@ enum SettingsFileSchema {
                 WindowPlacementEngine.gapRange.contains($0) ? $0 : nil
             }
         case .windowCycle: return bind(settings, \.windowCycle)
+        case .windowWrapsDisplays: return bind(settings, \.windowWrapsDisplays)
+        case .windowKeepsProportions: return bind(settings, \.windowKeepsProportions)
         case .windowLayoutsShowInLauncher: return bind(settings, \.windowLayoutsShowInLauncher)
         case .windowRoomsShowInLauncher: return bind(settings, \.windowRoomsShowInLauncher)
         case .windowShortcuts: return windowManagement.commandShortcutsBinding(for: key)
@@ -138,6 +144,48 @@ enum SettingsFileSchema {
         case .windowRooms: return windowManagement.roomsBinding(for: key)
         case .windowManagementCommands:
             return launcher.commandsBinding(for: key, owner: .windowManagement)
+        case .tilingShowInLauncher: return bind(settings, \.tilingShowInLauncher)
+        case .tilingLayoutMode: return bind(settings, \.tilingLayoutMode)
+        case .tilingInnerGap:
+            return bind(settings, \.tilingInnerGap) { TilingSpacing.innerRange.contains($0) ? $0 : nil }
+        case .tilingOuterGap:
+            return bind(settings, \.tilingOuterGap) { TilingSpacing.outerRange.contains($0) ? $0 : nil }
+        case .tilingTopGap:
+            return bind(settings, \.tilingTopGap) { ($0 == -1 || TilingSpacing.outerRange.contains($0)) ? $0 : nil }
+        case .tilingBottomGap:
+            return bind(settings, \.tilingBottomGap) { ($0 == -1 || TilingSpacing.outerRange.contains($0)) ? $0 : nil }
+        case .tilingLeftGap:
+            return bind(settings, \.tilingLeftGap) { ($0 == -1 || TilingSpacing.outerRange.contains($0)) ? $0 : nil }
+        case .tilingRightGap:
+            return bind(settings, \.tilingRightGap) { ($0 == -1 || TilingSpacing.outerRange.contains($0)) ? $0 : nil }
+        case .tilingSingleWindowMaxWidth:
+            return bind(settings, \.tilingSingleWindowMaxWidth) {
+                ($0 == 0 || TilingSpacing.singleWindowCapRange.contains($0)) ? $0 : nil
+            }
+        case .tilingSingleWindowMaxHeight:
+            return bind(settings, \.tilingSingleWindowMaxHeight) {
+                ($0 == 0 || TilingSpacing.singleWindowCapRange.contains($0)) ? $0 : nil
+            }
+        case .tilingHUDStyle: return bind(settings, \.tilingHUDStyle)
+        case .tilingHUDPosition: return bind(settings, \.tilingHUDPosition)
+        case .tilingMenuBarStyle: return bind(settings, \.tilingMenuBarStyle)
+        case .tilingPhysicalDisplayOrder: return bind(settings, \.tilingPhysicalDisplayOrder)
+        case .tilingPauseOnBuiltinDisplay: return bind(settings, \.tilingPauseOnBuiltinDisplay)
+        case .tilingTrackpadSwipe: return bind(settings, \.tilingTrackpadSwipe)
+        case .tilingMouseFollowsFocus: return bind(settings, \.tilingMouseFollowsFocus)
+        case .tilingFocusFollowsMouse: return bind(settings, \.tilingFocusFollowsMouse)
+        case .tilingRecentFocus: return bind(settings, \.tilingRecentFocus)
+        case .tilingOptionClickKeepVisible: return bind(settings, \.tilingOptionClickKeepVisible)
+        case .tilingFloatFollowsDisplay: return bind(settings, \.tilingFloatFollowsDisplay)
+        case .tilingPortraitEdgeRows: return bind(settings, \.tilingPortraitEdgeRows)
+        case .tilingEmptyWorkspaceFocus: return bind(settings, \.tilingEmptyWorkspaceFocus)
+        case .tilingScratchpadEnabled: return bind(settings, \.tilingScratchpadEnabled)
+        case .tilingWindowOverlayEnabled: return bind(settings, \.tilingWindowOverlayEnabled)
+        case .tilingBaseModifier: return bind(settings, \.tilingBaseModifier)
+        case .tilingRules: return tiling.rulesBinding(for: key)
+        case .tilingWorkspaces: return tiling.assignmentsBinding(for: key)
+        case .tilingWorkspaceOrder: return tiling.workspaceOrderBinding(for: key)
+        case .tilingCommands: return launcher.commandsBinding(for: key, owner: .tiling)
         case .clipboardEnabled: return bind(settings, \.clipboardEnabled)
         case .clipboardRetention: return bind(settings, \.clipboardRetention)
         case .clipboardDefaultAction: return bind(settings, \.clipboardDefaultAction)
@@ -172,6 +220,13 @@ enum SettingsFileSchema {
 
 extension PopToRootTimeout: SettingsFileRawValue {}
 extension EscapeKeyBehavior: SettingsFileRawValue {}
+extension TilingLayoutMode: SettingsFileRawValue {}
+extension TilingHUDStyle: SettingsFileRawValue {}
+extension TilingHUDPosition: SettingsFileRawValue {}
+extension TilingMenuBarStyle: SettingsFileRawValue {}
+extension TilingTrackpadSwipe: SettingsFileRawValue {}
+extension TilingMouseFollowsFocus: SettingsFileRawValue {}
+extension TilingBaseModifier: SettingsFileRawValue {}
 extension CommandID: SettingsFileRawValue {}
 extension AppAppearance: SettingsFileRawValue {}
 extension AppLanguage: SettingsFileRawValue {}
@@ -182,6 +237,7 @@ extension CalcNumberStyle: SettingsFileRawValue {}
 extension SearchSensitivity: SettingsFileRawValue {}
 extension WindowCycle: SettingsFileRawValue {}
 extension ClipboardDefaultAction: SettingsFileRawValue {}
+extension SnippetDefaultAction: SettingsFileRawValue {}
 extension EmojiSkinTone: SettingsFileRawValue {}
 extension EmojiGridColumns: SettingsFileRawValue {}
 extension DictationModel: SettingsFileRawValue {}

@@ -55,7 +55,7 @@ private struct FileSearchAccessSection: View {
             } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     SettingsRowTitle(.fileSearchFullDiskAccess, "Full Disk Access")
-                    Text(granted ? "Tinycast can index every folder." : "File Search can’t index without it.")
+                    Text(granted ? "My Launcher can index every folder." : "File Search can’t index without it.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -67,8 +67,8 @@ private struct FileSearchAccessSection: View {
                     """
                     File Search reads your disk directly to build a private index on this Mac. \
                     In System Settings › Privacy & Security › Full Disk Access, turn on \
-                    Tinycast. If it isn’t listed, click + and choose Tinycast from \
-                    Applications. If access still shows as required, quit and reopen Tinycast.
+                    My Launcher. If it isn’t listed, click + and choose My Launcher from \
+                    Applications. If access still shows as required, quit and reopen My Launcher.
                     """
                 )
                 .font(.caption)

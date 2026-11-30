@@ -3,9 +3,8 @@
 Tinycast has one app-wide provider layer for features that need text generation. Chat chooses its
 model from Quick AI's header or the AI Chat composer, and `AIChatCoordinator.provider(for:)`
 builds that chat's route through `AIProviderFactory` to stream an `AIRequest`.
-Chat, [Quick Actions](quick-actions.md), and [recorded notes](notes.md#recorded-notes) consume the
-provider layer independently. Quick Actions carries its own route; recorded notes uses the default
-selection from AI Settings when the user explicitly requests generation.
+Chat and [Quick Actions](quick-actions.md) consume the provider layer independently. Quick Actions
+carries its own route. The launcher recording integration is retired; ordinary Notes remain separate.
 
 Chat has two surfaces over one history, as Raycast's does. **Quick AI** is the palette screen: Tab
 from the launcher asks what you typed, and the answer appears in place. **AI Chat** is a window —
@@ -38,8 +37,7 @@ web search or MCP tools. System Translation remains the existing translation rou
 Apple providers await an app-owned main-actor route callback before beginning model transmission.
 Chat binds the callback to its reply generation, and Quick Actions binds it to its current operation, so stale or
 cancelled callbacks cannot publish into a later job. Chat preserves the resolved location in
-`message_routes` beside the completed reply. Quick Actions displays the resolved route and recording
-notes save the selected route with their summary. A PCC failure preserves the question/source and
+`message_routes` beside the completed reply. Quick Actions displays the resolved route. A PCC failure preserves the question/source and
 offers **Retry PCC** or **Use On This Mac**. The latter is an explicit new generation, never an
 automatic fallback to another cloud provider. Quota errors include Apple's reset date when provided;
 network and service failures remain distinct readable states.
@@ -55,16 +53,6 @@ consuming buffered events and applying completed output. A partial Quick Action 
 completion event cannot replace selected text. Caller cancellation reaches the same owned task. Verification
 state is session-only; the opt-in is excluded from settings backups and `settings.json` imports.
 
-Recorded notes prepare the complete transcript and optional personal-note source before routing.
-`AppleAIRoutingPolicy.unavailability` blocks PCC recording recaps in both provider resolution and
-construction, including Siri. Notes shows the accuracy-validation reason and an explicit **Use On
-This Mac** alternative; consent and successful service verification cannot override this gate. The
-existing local/other-provider workflows retain their original prompts and 3,000-byte chunks,
-512-token extraction and 1,024-token synthesis budgets. Context-overflow responses reduce chunk size
-and restart complete-source processing within the existing request cap. The 24,000-byte PCC chunks
-and 1,024/2,048-token output budgets remain implemented for evaluation, with app entry points gated.
-See [recorded notes](notes.md#recorded-notes) for source validation and review behavior.
-
 Deterministic harnesses cover model persistence, routing boundaries, cancellation/revocation, quota
 error mapping, complete-request preparation and reply provenance. These do not prove PCC account
 eligibility, real service access or output quality. On 2026-11-04 the Mycast development profile and
@@ -73,17 +61,11 @@ not ready; after readiness changed, a shipped-provider fixture built with SDK 27
 fixed-sentence request in 1.17 seconds. PCC text/chat therefore has live service evidence, while the
 running app still requires explicit opt-in and its own session verification.
 
-The [recap evaluation](../ai/evaluations/2026-11-04-pcc-recaps.md) found a lost final decision/commitment
-in the baseline PCC long-source answer. A revised prompt retained those facts across three samples
-but still produced a contradictory claim; local reduction also regressed. The revised prompt is not
-shipped. This separates successful PCC access from recording quality and keeps the new recap
-capability unavailable until its acceptance checks pass.
-
 ## Invariants
 
 - **AI is off out of the box, and off means fully off.** `AppSettings.aiEnabled` is the flag:
-  no `Quick AI` or `AI Chat` command in the launcher, no history database opened or created, no Codex
-  helper for chat, no stop for it on Tab's ring, the palette leaves `.ai` and the window closes.
+  no `Quick AI` or `AI Chat` command in the launcher, no history database opened or created, no
+  `chat-presets.json` read, no Codex helper for chat, no stop for it on Tab's ring, the palette leaves `.ai` and the window closes.
   Installed providers may still remain available for Quick Actions, which has its own switch and route. Turning AI off cancels
   every streaming reply and drops both chat transcripts. It also cancels recorded-note generation,
   preserving its saved audio and text, but touches neither the saved conversations in
@@ -122,7 +104,8 @@ capability unavailable until its acceptance checks pass.
   Tinycast over anything else. It is not shown in the pane, and `AIPreamble.swift` holds the only
   copy of it — edit the prompt there, not here. `compose` returns `nil` when the user has turned
   the system prompt off or the chat is on Apple Intelligence, and every transport drops a nil
-  instruction, so a turn then carries none. The on-device model is small enough that any standing
+  instruction, so a turn then carries none. A preset's text still rides with the switch off, never
+  on device. The on-device model is small enough that any standing
   instruction — the preamble, the choices request or the user's own text — steers every answer
   toward it, so that route always gets the conversation alone.
 - **API keys live only in the login Keychain.** `AIConnection` persists the provider, endpoint and
@@ -155,7 +138,7 @@ capability unavailable until its acceptance checks pass.
   effort. A pick also moves the app default, which is only what a *new* chat starts on. A chat whose
   route was removed in Settings answers on the default rather than failing
   (`AIChatCoordinator.model(for:)`), and keeps its stored pick in case the route comes back.
-- **Reasoning is shown, folded, and never resent.** `AIStreamEvent.reasoning` carries the text a route
+- **Reasoning is shown, folded, and never rebuilt from history.** `AIStreamEvent.reasoning` carries the text a route
   shares — OpenAI-shaped `reasoning` / `reasoning_content` / `reasoning_details`, Anthropic and
   Claude-CLI `thinking_delta`, Codex's reasoning summary — into `ChatMessage.reasoning`, a list of
   `ChatReasoning` blocks. Thinking that resumes after answer text opens a new block pinned at that
@@ -186,10 +169,23 @@ capability unavailable until its acceptance checks pass.
   answer carries its sources without a second request.
 - **Tools are chosen per chat.** The Tools submenu under the composer's `+` switches MCP off for the
   chat or turns
-  single servers off (`ChatToolScope`, held on `AIChatState`, not stored); `@server` still narrows
+  single servers off (`ChatToolScope`, held on `AIChatState`, not stored — only a preset chat's
+  stamp keeps the scope of its last send and restores it on reopen); `@server` still narrows
   one turn inside that. The scope binds both shapes alike: Tinycast's loop is offered only the
   allowed servers' tools, and a Codex or Claude turn is handed only the allowed servers. A route that
   cannot call tools shows the menu disabled and says why.
+- **A preset is stamped on the chat it starts, never linked.** `AIChatState.usePreset` copies the
+  preset's name, glyph, instructions and tools into `ChatSession.preset` (`ChatPreset.Stamp`) and its
+  model into `ChatSession.model`, and refuses once the chat has a message. Until then the empty chat
+  follows its preset: `AIChatCoordinator` hands every edit and deletion to `followPreset`, so the
+  first send carries the preset as it stands. `conversation_presets` keeps the stamp, so editing or
+  deleting the preset never changes what a started chat sends; only the stamp's tools move, to the
+  scope of the chat's last send. The stamp's instructions take the user prompt's place in
+  `AIInstructions.compose(presetInstructions:…)` and are sent even with the system prompt off —
+  picking a preset is the reader asking for them — while the preamble still follows its own switch.
+  **Apple routes have no presets:** preset composition returns `nil` for On This Mac, Apple Automatic
+  and Private Cloud Compute. The composer hides the preset menu on those routes, and the editor
+  excludes them from its model choices. See [Chat presets](#chat-presets).
 - **A reply can end on choices, and a choice is only ever a message.** The preamble lets the model
   close a reply with a fenced `choices` block, one option per line. `ChatChoices.split` lifts the
   fence out of the prose (an unclosed one mid-stream too, so it never flashes as code). A small
@@ -249,6 +245,10 @@ capability unavailable until its acceptance checks pass.
   rewrites the reader's own selected text and has nothing to call. A turn's tool messages stay inside
   the loop — what the transcript keeps is a `ChatToolUse` record, pinned at a text offset like a
   search, so `boundedContext` can never separate a stored call from its result.
+  The direct OpenAI API uses Responses. Its complete output items, including encrypted reasoning,
+  assistant phase and function-call IDs, travel with the next tool round inside `AIMessage.responseItems`.
+  They count against the turn's history ceiling and are discarded when the turn ends. Responses requests
+  set `store: false`; no response ID or server-side conversation becomes part of saved chat state.
 - **Every HTTP request uses a private ephemeral `URLSession` with no URL cache.** Provider traffic must
   not create a second credential or response cache on disk.
 - **A refusal shows what the provider said.** `HTTPAIProvider` reads a non-200 body before the turn
@@ -384,27 +384,12 @@ capability unavailable until its acceptance checks pass.
   resend every image each turn or let history grow the payload as a chat goes on. The composer refuses a picture
   past the budget and says so, rather than letting send time drop it silently.
 
-## Recorded-note generation
+## Note summaries
 
-`NoteGenerationService` is a text-only consumer of `AIProviderFactory`. **Generate AI Notes** requires
-Notes and AI to be enabled, snapshots the default model selection, and builds the route with
-`.permissiveContentTransformations`. Availability and disabled-route checks remain the factory's;
-failure never redirects an on-device selection to a remote provider. Changing the route or its
-configuration, or turning AI off, cancels an in-flight generation before it can publish new notes.
-
-The request contains the saved transcript and, only when selected, a snapshot of the open Markdown
-draft. It carries task-specific grounding instructions rather than the chat preamble or chat history.
-Those instructions also go to Apple Intelligence, as they do for content transformations. No audio
-attachment, conversation ID, web search or tool list is supplied, and unexpected tool/search events
-fail the stream. A remote provider can see this text under its existing configured route; Apple
-Intelligence processes it on device.
-
-The service extracts evidence from bounded text excerpts, reduces it if needed, then requests the final
-Markdown summary and explicit action items. Responses must complete normally; partial streamed text
-is not committed. The recording retains its previous completed result on cancellation or failure.
-Input limits, request limits, progress semantics, provenance, storage and verification belong to
-[Notes](notes.md#capture-transcription-and-generation). Recorded-note generation does not create an
-AI chat or enroll it in chat retention.
+Siri can summarize an explicitly shared Markdown note through the configured provider.
+`NoteGenerationService` processes saved text in bounded chunks without tools or web search;
+source, destination and consent are revalidated before a new note is saved. Meeting-recording
+capture, transcription, recap UI and recording storage services have been removed.
 
 ## Connections and routing
 
@@ -423,7 +408,7 @@ as `.codex`, so an existing selection survives the rename.
 | Grok | installed `grok --prompt-file` | user's Grok login |
 | OpenCode | installed `opencode run --standalone` (OpenCode 2) | providers already configured in OpenCode |
 | Cursor | installed `agent -p --mode ask` | user's Cursor login |
-| OpenAI API | OpenAI Chat Completions | `https://api.openai.com/v1` |
+| OpenAI API | OpenAI Responses | `https://api.openai.com/v1` |
 | Anthropic Claude | Anthropic Messages | `https://api.anthropic.com` |
 | Google Gemini | Gemini's OpenAI-compatible API | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | OpenRouter | OpenAI-compatible | `https://openrouter.ai/api/v1` |
@@ -433,6 +418,11 @@ The base URL stays editable for every preset because gateways and organization p
 destinations. `AIHTTPConfiguration.endpointURL` accepts a complete endpoint or appends the transport's
 completion path. Gemini requests identify Tinycast through `x-goog-api-client`; OpenRouter requests
 carry the app title.
+
+Only the OpenAI preset directed at `api.openai.com` uses Responses. An OpenAI preset pointed at a
+gateway, and the OpenAI Compatible preset at any address, retain Chat Completions. A saved direct
+OpenAI `/chat/completions` endpoint resolves to `/responses` without rewriting the saved connection.
+Model discovery also accepts a full `/responses` endpoint and still requests `/models`.
 
 A connection can also carry custom request headers for gateways that route or authenticate by header.
 They go to model discovery and every chat request after the route's own headers, so a custom name
@@ -462,21 +452,29 @@ has it. The same answer carries the account, which `claudeAccount` reads for the
 from `agent --list-models` after `agent status --format json` confirms a login.
 
 Turning thinking off is a reasoning effort, not a second control: `reasoningOptions(for:)` answers with
-the connection's catalogued efforts, or — for a connection with no catalog to publish one — `Default`
+the connection's catalogued or declared efforts, or — for a gateway with nothing declared — `Default`
 and `None`. `takesThinkingField` decides who gets that pair: an OpenAI-shaped preset whose base URL is
 not that preset's own, because a preset pointed away from its own API is a gateway, and a gateway is
-the only destination Tinycast can offer the switch to honestly. Picking `None` sends
+the only destination Tinycast can offer the switch to honestly. Picking a gateway's `None` sends
 `"thinking": {"type": "disabled"}`, which is how DeepSeek and the endpoints that copied its contract
-answer without reasoning first. A vendor API is never offered the pair, nor levels declared while its
-base URL pointed elsewhere, and so is never sent a field it does not define — which matters precisely
-because the preset alone says nothing about the destination when every base URL is editable. A
-gateway's model may also carry levels the reader declares in the connection editor (`minimal`, `low`,
-`medium`, `high`, never inferred), kept between `Default` and `None`; a picked level is sent as
-OpenAI's `reasoning_effort`. OpenRouter is left out at any URL (`takesDeclaredLevels`), because its
-catalog already names each model's levels. A chat and a Quick Action keep their own effort, so
+answer without reasoning first. Every connection but OpenRouter (`takesDeclaredLevels`) takes levels
+the reader declares per model in the connection editor, kept after `Default`; OpenRouter is left out
+at any URL because its catalog already names each model's levels. `declarableLevels` is the ladder
+each destination defines, so no vendor is sent a field it does not: a gateway takes `minimal` through
+`max` with its `None` always appended; OpenAI takes `minimal` through `max` plus its own `none`;
+Gemini `minimal` through `high` plus `none`; Anthropic `low` through `max` and no `None`. Anthropic's
+`/v1/models` names each model's supported efforts under `capabilities.effort`, so adding a model
+from its catalog, or opening the editor on one saved earlier (`adoptCatalog`), pre-ticks them; OpenAI's
+and Gemini's catalogs do not, so their levels are never inferred. The same answer states each model's
+`max_tokens`, kept in `AIConnection.outputLimits`. The Anthropic request uses the lower of that
+ceiling and the caller's requested output budget; a missing ceiling leaves the caller's budget
+unchanged. Ordinary chats default to `AIRequest.defaultMaxOutputTokens` (32,000); explicit budgets
+from other features are never raised. A picked level is sent as Responses' `reasoning.effort`, Chat Completions'
+`reasoning_effort` or Anthropic's `output_config.effort`; `Default` sends nothing, so the model keeps
+the provider's own default. Levels and output limits are dropped whenever the base URL or provider
+changes, because they describe one destination. A chat and a Quick Action keep their own effort, so
 `AIProviderFactory` sends only one the model still offers (`offeredEffort`): an unticked level, or one
-left behind by a changed provider, is dropped rather than sent. With nothing declared the only field
-ever written is the `None` one, so every other body is the one it always was, and the choice rides in
+left behind by a changed provider, is dropped rather than sent. The choice rides in
 `AIModelSelection.effort` like every other route's.
 
 ## Provider interface
@@ -489,6 +487,14 @@ into answer text. `AIThinkTagDecoder` holds back a tag split across deltas, drop
 between the closing tag and the answer, and flushes an unclosed block as reasoning. Anthropic
 system messages are lifted into its top-level `system` field; the other HTTP routes keep system
 messages in the OpenAI message array.
+
+`AIResponsesDecoder` handles Responses text and refusal deltas, thinking activity, usage and
+terminal failures behind the same SSE parser. It releases function calls only after
+`response.completed`, using the complete `response.output` items rather than partially streamed
+arguments. A failed, incomplete or truncated response cannot release a tool call. Tool definitions
+set `strict: false` so the MCP server's optional parameters retain their existing meaning.
+The direct OpenAI route sends a declared reasoning effort and does not request visible summaries;
+its encrypted reasoning items are replayed between tool rounds independently of the thinking indicator.
 
 `AIProviderFactory` resolves the selection, validates an API endpoint, reads an API key at the last
 possible moment and returns `AppleIntelligenceProvider`, `HTTPAIProvider`, `CodexInstalledProvider`
@@ -722,7 +728,7 @@ them until an unrelated render or a window exit/re-enter recomputed hover. It di
 `DragGesture(minimumDistance: 0)` rather than a tap, so a press that drifts a few points still closes
 the menu, as a native menu's click-away does.
 
-Seven more `@MainActor @Observable` types join the shared state: `AISettingsStore`,
+Eight more `@MainActor @Observable` types join the shared state: `AISettingsStore`, `ChatPresetStore`,
 `ChatGPTSubscriptionManager`, `InstalledAIManager`, `ChatHistoryStore`, `AIChatSurfacesState` (which
 owns every live `AIChatState`), `MCPSettingsStore` and `MCPServerManager`. `AIChatCoordinator` — the
 window, and every chat action either surface sends — is the nineteenth feature coordinator,
@@ -798,7 +804,27 @@ window, and every chat action either surface sends — is the nineteenth feature
 - Escape closes AI Chat with the composer focused, preserving its draft and any streaming reply.
   Menus and rename fields cancel first; the sidebar clears a nonempty filter, then closes on the
   next Escape. Find in Chat cancels before a second Escape closes the window.
-- Harnesses: `ai-provider-test` (instruction composition and its enable/disable setting, endpoints,
+- On a fresh install, an empty chat's preset menu offers only Add Chat Preset…, which opens Settings
+  → AI on the Chat Presets section.
+- Add a chat preset with its own model and one tool server switched off, and pick it from an empty
+  chat's preset menu: the composer names the preset, the model and the tools menu match it, and
+  asking "what are your instructions?" quotes the preset. After a relaunch the chat reopens on the
+  same instructions, model and tools.
+- Edit that preset's instructions: the old chat still answers with the old ones; a new one, and an
+  empty chat that had already picked it, gets the new ones. With `Send a system prompt` off, a
+  preset chat still follows its instructions.
+- In a preset chat, switch a server the preset turned off back on and send. After a relaunch the chat
+  reopens with that server on.
+- Switch an empty chat to each Apple route: the preset menu goes away, and the preset editor's model
+  menu offers none of those routes. An inherited preset resolving to an Apple route is refused.
+- Pick a preset in an empty chat and press ⌘N: the chat goes back to No Preset. Pick it again, close
+  the window and reopen it with Recent Conversation set: the preset is still picked.
+- In an empty chat, pick a preset from the composer menu, then No Preset: the model and tools go back
+  to the defaults. After the first message the menu is a label and cannot be changed.
+- Delete a preset: the dialog asks first, the row leaves Settings and the composer menu, and chats it
+  started keep their instructions.
+- Harnesses: `ai-provider-test` (instruction composition and its enable/disable setting, a preset's
+  instructions, `ChatPresetStore`'s validation and unreadable-file refusal, endpoints,
   request bodies, stream decoding including leading
   think tags across content and SSE splits, persistence repair,
   Codex framing, on-device routing, the two MCP launch encodings and the two consent channels, the
@@ -806,7 +832,8 @@ window, and every chat action either surface sends — is the nineteenth feature
   `syntax-highlight-test` (every grammar's tokens, language aliases, the size limit, and that every
   prefix of a streaming block scans in order and inside its own bounds),
   `ai-chat-test` (`ChatSession`, `MarkdownBlock` with its math delimiters, LaTeX subset and
-  mid-stream hold-back, `ChatHistoryStore` with renames and pins,
+  mid-stream hold-back, `ChatHistoryStore` with renames, pins and preset stamps, an empty chat
+  following its preset,
   `AIToolLoopProvider`, regenerate, `ChatReasoning`'s display text, the window's open policy and
   `AIChatSurfacesState`'s one-live-place rule),
   and `apple-intelligence-test` (status copy, snapshot deltas,
@@ -925,9 +952,9 @@ transport code at all.
 | OpenCode command | never | a private file per picture, through `--file`, only for models whose catalog lists `image` input | never | the global config still loads — the `tinycast` agent's deny-all rule drops every tool |
 | Cursor command | never | never | never | the global config still loads — ask mode and withheld approval refuse the call |
 | OpenRouter | `plugins: [{id: "web"}]` — OpenRouter's own layer, any model | `image_url` part, only for models whose catalog lists the `image` modality | never yet — its catalog publishes a `file` modality Tinycast does not read | `tools` + `role: "tool"` turns |
-| OpenAI | not offered | `image_url` part, assumed supported | `file` part with `filename` and a `file_data` data URL | `tools` + `role: "tool"` turns |
+| OpenAI | the hosted `web_search` tool on the Responses route — never on a gateway | `image_url` part, assumed supported | `file` part with `filename` and a `file_data` data URL | `tools` + `role: "tool"` turns |
 | Gemini / compatible | not offered | `image_url` part, assumed supported | never — a gateway that has not implemented the part bills the upload before rejecting it | `tools` + `role: "tool"` turns; a call's `extra_content.google.thought_signature` goes back unchanged, or Gemini 3 rejects the next turn |
-| Anthropic | not offered | base64 `image` block | base64 `document` block, ahead of the text block | `tools` + `tool_use` / `tool_result` blocks |
+| Anthropic | the `web_search_20250305` server tool, five searches a turn, at `api.anthropic.com` only | base64 `image` block | base64 `document` block, ahead of the text block | `tools` + `tool_use` / `tool_result` blocks |
 
 A search is part of the reply, not a status: `item/started` for a `webSearch` item appends a
 `ChatSearch` to the streaming message pinned at the text length so far, `item/completed` (or the
@@ -935,8 +962,14 @@ next text delta, or the turn ending) marks it finished and fills in the query if
 carry it. `ChatMessage.segments` splits the text around its searches so the transcript renders
 text, a search row (spinner → globe, "Searching web" → "Searched web · query"), then the rest, in
 the order it happened. Searches persist in `message_searches`. OpenRouter's web plugin is invisible
-to the stream, so it shows none. The web-search instructions ask for citations linked by the
-publication's name — the model otherwise labels them "Read more".
+to the stream, so it shows none. OpenAI's `web_search_call` items and Anthropic's `server_tool_use`
+/ `web_search_tool_result` blocks map to the same start and finish. Both APIs report citations
+beside the text — `url_citation` annotations and `citations_delta` — so `AICitationLinker` inlines
+each as a host-labelled Markdown link after the span it cites, unless the reply already links that
+page, which is what `ChatReferences` reads as a source. Gemini's OpenAI-compatible endpoint has no
+search parameter, so it offers none. An Anthropic `pause_turn` ends the reply where it paused.
+The web-search instructions ask for citations linked by the publication's name — the model
+otherwise labels them "Read more".
 
 `AIModelCapabilities` says what the footer may offer for the selected model. OpenRouter is the only
 catalog that reports `architecture.input_modalities`, so it is the only provider gated on it:
@@ -1026,6 +1059,32 @@ because there the field really is a search. Neither exit touches the conversatio
 The model switcher is `fixedSize` with its title shortened in `AIChatCoordinator` (26 characters,
 middle ellipsis) rather than truncated by layout: a flexible label claimed the row up to its max
 width and clipped the search field well short of the button.
+
+## Chat presets
+
+A preset is a name, a glyph, instructions, an optional model (`nil` follows AI Chat's default) and a
+`ChatToolScope`. `ChatPresetStore` keeps them as `chat-presets.json` in Application Support, ordered
+by `createdAt`, under the same rules as `CustomQuickActionStore`: name and instructions must be
+non-empty, a write lands on disk before the list moves, and a file that will not decode makes every
+mutation refuse rather than write over it.
+
+Settings → AI → **Chat Presets** lists them; the pencil opens `ChatPresetEditorPanel` and the trash
+asks through the coordinator and `DialogController` first. Chats a deleted preset started keep their stamp.
+The editor scrolls its fields independently of Cancel/Save, including long tool-server lists, and
+⌘Return saves without taking Return away from the instructions editor.
+
+A preset is picked only from the composer's preset menu, beside `+`, while the chat has no message —
+never from the launcher, a shortcut or a deep link. The menu offers No Preset, every preset and
+Manage Presets…; with none saved it offers only Add Chat Preset…, which reveals the Settings section.
+Once the first message is sent the menu becomes a plain label naming the chat's preset. Neither
+shows while the chat's route is On This Mac, Apple Automatic or Private Cloud Compute. Preset
+instructions never enter those Apple routes; their existing prompt and consent rules still apply.
+
+A plain chat started after a preset chat, in the same state, goes back to every tool server on.
+⌘N in an empty chat drops the preset picked in it, and the window's open policy never replaces an
+empty chat that has one. Presets live outside `UserDefaults` and so never travel in a settings backup
+or `settings.json`, for the reason the system prompt stays out of backups: standing instructions must
+not arrive on another Mac unread.
 
 ## Settings and backup boundary
 

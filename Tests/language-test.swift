@@ -95,6 +95,15 @@ struct LanguageTests {
             }
         }
 
+        let privacyData = try Data(contentsOf: URL(fileURLWithPath: "Tinycast/Resources/InfoPlist.xcstrings"))
+        guard let privacyCatalog = try JSONSerialization.jsonObject(with: privacyData) as? [String: Any],
+            let entries = privacyCatalog["strings"] as? [String: Any],
+            let camera = entries["NSCameraUsageDescription"] as? [String: Any],
+            let privacyTranslations = camera["localizations"] as? [String: Any]
+        else {
+            check("camera privacy catalog is readable", false)
+            return
+        }
         let windows: [String: (String, String)] = [
             "en": ("1 window", "2 windows"), "de": ("1 Fenster", "2 Fenster"),
             "es": ("1 ventana", "2 ventanas"), "fr": ("1 fenêtre", "2 fenêtres"),
@@ -171,7 +180,10 @@ struct LanguageTests {
                 reordered.contains(size) && reordered.contains("2") && !reordered.contains("%@"))
             let privacy = bundle.localizedString(
                 forKey: "NSCameraUsageDescription", value: nil, table: "InfoPlist")
-            check("\(code) camera privacy prompt loads", privacy.contains("Tinycast"))
+            let translation = privacyTranslations[code] as? [String: Any]
+            let unit = translation?["stringUnit"] as? [String: Any]
+            let expectedPrivacy = unit?["value"] as? String
+            check("\(code) camera privacy prompt loads", !privacy.isEmpty && privacy == expectedPrivacy)
 
             if code == "en" || code == "fr" {
                 for (key, french) in [

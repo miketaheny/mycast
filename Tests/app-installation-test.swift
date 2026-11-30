@@ -553,7 +553,8 @@ enum HotKeyAction: Hashable, Sendable {
     case togglePalette, dictation, command(CommandID)
     case app(bundleID: String), settingsPane(bundleID: String), quickAction(id: UUID)
     case customCommand(id: UUID), systemAction(id: SystemAction.ID), windowCommand(id: WindowCommand.ID)
-    case customWindowSize(id: UUID), windowLayout(id: UUID), windowRoom(id: UUID), quicklink(id: UUID)
+    case customWindowSize(id: UUID), windowLayout(id: UUID), windowRoom(id: UUID)
+    case tilingSwitchWorkspace(id: String), tilingMoveToWorkspace(id: String), quicklink(id: UUID)
     case appleShortcut(id: UUID), snippet(id: UUID), extensionCommand(entryID: String)
 }
 struct OtherEntry<Tag: Sendable>: Sendable {

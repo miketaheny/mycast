@@ -14,10 +14,9 @@ Accessibility permission and its gap setting, and need nothing else.
 In **Settings → Window Management → Window Layouts**:
 
 - **New Layout** starts from scratch.
-- **Create Layout from Current Windows** saves the windows you have open right now.
+- **Save Current Layout…** captures the windows you have open right now.
 
-Both are also available as launcher commands: **Create Window Layout** and **Create Layout from
-Current Windows**.
+Both are also available as launcher commands: **Create Window Layout** and **Save Current Layout…**.
 
 Creating a layout from your current windows doesn't save it right away. It opens the editor so you
 can review it, remove windows you don't want, and name it. When you create it from the launcher, the
@@ -47,6 +46,10 @@ disconnected, so you can edit a desk layout on your laptop.
 ## Running a layout
 
 Run a layout from the launcher, with its own global shortcut, or with the ▶ button in Settings.
+
+The name you save is the name to search for in the launcher. Automatic window placement pauses
+while a layout runs, so it does not compete with your selected arrangement. Saved layouts stay
+unchanged when you subsequently move or resize windows.
 
 1. Windows that are already open all move into place at once.
 2. Apps that aren't running are opened, and each window is placed as soon as it appears. Tinycast

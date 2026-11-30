@@ -119,17 +119,17 @@ final class CalendarCoordinator {
     private var consentMessage: String {
         switch settings.calendarSpan {
         case .today:
-            String(localized: "Tinycast reads today's events to find join links. Nothing leaves this Mac.")
+            String(localized: "My Launcher reads today's events to find join links. Nothing leaves this Mac.")
         case .todayAndTomorrow:
             String(
                 localized: """
-                    Tinycast reads today's and tomorrow's events to find join links. \
+                    My Launcher reads today's and tomorrow's events to find join links. \
                     Nothing leaves this Mac.
                     """)
         case .nextSevenDays:
             String(
                 localized: """
-                    Tinycast reads the next 7 days' events to find join links. Nothing leaves this Mac.
+                    My Launcher reads the next 7 days' events to find join links. Nothing leaves this Mac.
                     """)
         }
     }

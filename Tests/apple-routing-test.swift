@@ -12,6 +12,11 @@ struct AppleRoutingTests {
 
     static func main() async throws {
         expect(
+            !AppleAIRoutingPolicy.accepts(
+                AIRequest(messages: [
+                    AIMessage(role: .assistant, text: "", responseItems: [.object(["type": .string("reasoning")])])
+                ])), "Opaque provider output cannot enter Apple routes")
+        expect(
             AppleAIRoutingPolicy.selection(workload: .chat, inputBytes: 6_000, localFits: true)
                 == .appleIntelligence, "Short requests remain local at the boundary")
         expect(
@@ -20,17 +25,6 @@ struct AppleRoutingTests {
         expect(
             AppleAIRoutingPolicy.selection(workload: .textTransformation, inputBytes: 80, localFits: false)
                 == .privateCloudCompute, "Exact local context failure routes to PCC")
-        expect(
-            AppleAIRoutingPolicy.selection(workload: .recordingNotes, inputBytes: 80, localFits: true)
-                == .privateCloudCompute, "A recording job freezes PCC before excerpting")
-        for selection: AIModelSelection in [.appleAutomatic, .privateCloudCompute] {
-            expect(AppleAIRoutingPolicy.unavailability(for: selection, workload: .recordingNotes) != nil,
-                   "Recording quality acceptance gates Automatic and explicit PCC")
-            expect(AppleAIRoutingPolicy.unavailability(for: selection, workload: .chat) == nil,
-                   "The recording quality gate does not disable verified PCC chat")
-        }
-        expect(AppleAIRoutingPolicy.unavailability(for: .appleIntelligence, workload: .recordingNotes) == nil,
-               "Existing on-device recording generation stays available by explicit selection")
         let request = AIRequest(
             instructions: "123",
             messages: [

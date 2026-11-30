@@ -15,6 +15,7 @@ struct SnippetsTests {
         testEditorSession()
         testRaycastImport()
         try testMarkdownCodec()
+        try await testPinnedBrowserRows()
         try testRepositoryStorage()
         try await testRepositoryConcurrency()
         try await testDeliveryQueueAndPasteboard()
@@ -31,6 +32,37 @@ struct SnippetsTests {
 
         print(failures == 0 ? "\nALL PASSED" : "\n\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private static func testPinnedBrowserRows() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snippet-pins-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = SnippetRepository(
+            bundleIdentifier: "test.snippet-pins", applicationSupportRoot: root)
+        _ = try repository.create([
+            Snippet(name: "Alpha", text: "A"),
+            Snippet(name: "Zulu", text: "Z", keyword: "!favorite", isPinned: true),
+            Snippet(name: "Hidden", text: "H", isEnabled: false, isPinned: true)
+        ])
+        let store = SnippetsStore(repository: repository)
+        await store.start()
+        defer { store.stop() }
+        check("pins precede ordinary rows without exposing disabled snippets",
+              store.browserRows(matching: "").map(\.snippet.name) == ["Zulu", "Alpha"])
+        check("browser search includes pinned keywords",
+              store.browserRows(matching: "favorite").map(\.snippet.name) == ["Zulu"])
+        var pinned = store.browserRows(matching: "favorite")[0]
+        let serialized = SnippetMarkdownSerializer.serialize(pinned.snippet)
+        let decoded = try SnippetMarkdownSerializer.parse(content: serialized, fileURL: pinned.fileURL)
+        check("pinned state survives the file codec",
+              decoded.isPinned)
+        pinned.snippet.isPinned = false
+        _ = try await store.save(pinned)
+        check("unpinning returns the row to name order",
+              store.browserRows(matching: "").map(\.snippet.name) == ["Alpha", "Zulu"])
+        check("an unpinned file omits pin metadata",
+              !SnippetMarkdownSerializer.serialize(pinned.snippet).contains("pinned:"))
     }
 
     private static func testIdentityAndRevision() {

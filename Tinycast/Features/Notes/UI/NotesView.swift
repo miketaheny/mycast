@@ -41,9 +41,7 @@ struct NotesView: View {
 
     @ViewBuilder
     private var content: some View {
-        if notes.showsRecordings {
-            NoteRecordingsView().environment(notes.recordings)
-        } else if notes.hasActiveNote {
+        if notes.hasActiveNote {
             editorSurface
         } else {
             emptyState
@@ -66,7 +64,6 @@ struct NotesView: View {
                 footer
             }
         }
-        .siriContext(record: notes.siriRecord)
     }
 
     /// The count hides first, and the band keeps the offered width so the bar never widens a note.
@@ -149,11 +146,6 @@ private struct NoteTitlebarActions: View {
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xxs) {
-            action(
-                notes.recordings.isRecording ? "record.circle.fill" : "waveform",
-                String(localized: "Recordings"), String(localized: "Recordings"),
-                notes.toggleRecordings)
-                .foregroundStyle(Theme.Colors.textPrimary)
             action(
                 "plus", String(localized: "Create Note"), String(localized: "Create Note  ⌘N"),
                 notes.createNote)

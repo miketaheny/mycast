@@ -15,9 +15,7 @@ enum AIProviderFactory {
         workload: AppleAIWorkload = .chat,
         onResolvedRoute: AppleAIRoutePresentation? = nil
     ) throws -> any AIProvider {
-        if let message = AppleAIRoutingPolicy.unavailability(for: selection, workload: workload) {
-            throw AIProviderError.unavailable(message)
-        }
+
         switch selection {
         case .appleAutomatic:
             try settings.validatePrivateCloudConsent()
@@ -108,7 +106,7 @@ enum AIProviderFactory {
                     provider: connection.provider, baseURL: baseURL, model: model, effort: effort,
                     disablesThinking: effort == AIConnection.ReasoningOptions.noEffort
                         && connection.takesThinkingField,
-                    headers: headers),
+                    maxOutputTokens: connection.outputLimits?[model], headers: headers),
                 apiKey: key)
         }
     }

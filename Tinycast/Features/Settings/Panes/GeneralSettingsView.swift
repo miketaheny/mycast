@@ -19,7 +19,7 @@ struct GeneralSettingsView: View {
             }
 
             SpotlightSettingsSection()
-            SiriSettingsSection().environment(core.siri).environment(core.clipIntelligence)
+            SiriSettingsSection().environment(core.siri)
 
             Section {
                 Picker(selection: $settings.language) {
@@ -157,7 +157,7 @@ struct GeneralSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Tinycast will relearn your preferred results as you use the launcher.")
+            Text("My Launcher will relearn your preferred results as you use the launcher.")
         }
         .onAppear(perform: refreshInputSources)
         .onReceive(

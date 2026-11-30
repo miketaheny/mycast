@@ -3,22 +3,42 @@
 How a build reaches a user. The local development loop is in [development.md](development.md);
 the signing identity itself is in [signing.md](signing.md).
 
-## Packaging a DMG locally
+## Packaging My Launcher locally
 
 ```sh
-./Scripts/build-dmg.sh            # -> build/Tinycast-<version>.dmg (version from project.yml)
-./Scripts/build-dmg.sh 0.5.7      # -> build/Tinycast-0.5.7.dmg
+./Scripts/build-dmg.sh
+NOTARY_PROFILE=<existing-keychain-profile> ./Scripts/build-dmg.sh
 ```
 
-It builds a Release `Tinycast.app` signed with `Tinycast Self-Signed` and packs it with an
-`/Applications` symlink. Official per-channel releases are built by CI, below.
+The script builds `My Launcher.app` with the T2 Developer ID certificate and packages
+`build/My Launcher-<version>-arm64.dmg`, including an Applications shortcut. A supplied
+notarization profile submits the image to Apple and staples/verifies the accepted ticket.
+It uses Xcode 27.3 by default and validates hardened runtime and nested app signatures.
+The output path must be unused. Version comes from `project.yml`, or an explicit argument.
+`LAUNCHER_SIGNING_IDENTITY`, `LAUNCHER_DERIVED_DATA` and `LAUNCHER_DMG_PATH` override the signing
+identity, build-cache directory and installer path. This local script does not publish a release.
 
-## Signing & Gatekeeper
+The following updater and publishing sections describe the upstream Tinycast release system.
+My Launcher retains `com.mycast.app` and does not use that upstream channel. The separate Pensiv
+recording application has its own identity and installation.
 
-Both local builds and CI releases sign with the same stable `Tinycast Self-Signed` identity, not an
-Apple Developer ID — so macOS quarantines a directly-downloaded DMG. The Homebrew cask strips that
-automatically; direct downloaders run `xattr -dr com.apple.quarantine "…/Tinycast.app"` once. Full
-details in [signing.md](signing.md).
+## Local installation and retained builds
+
+The November 12, 2026 local update installs My Launcher 0.1.0 build 2 at
+`/Applications/My Launcher.app`, signed with the existing T2 Developer ID identity. This is a local
+Release build; its signature verification does not imply notarization or a public release.
+
+`build/releases/` keeps two signed app archives: `My Launcher-0.1.0-build1.zip`, copied from the
+previous installation, and `My Launcher-0.1.0-build2.zip`, containing this update. The directory also
+keeps matching debug-symbol archives, build/check logs, checksums and `retained-builds.json`.
+Reproducible DerivedData,
+preview apps, older installers and task scratch files are removed after the new installation is
+verified. Historical validation records are retained separately under `build/evidence/`.
+Preferences and Application Support remain in their existing bundle-local locations.
+
+To roll back, quit My Launcher, extract the build 1 archive, replace the installed app in Finder,
+and reopen it. The archive carries the original app name and resource signature. Restoring an older
+binary does not rewind user data; a full rollback of this installation has not been exercised.
 
 ## How the in-app updater consumes a release
 

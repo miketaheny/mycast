@@ -386,3 +386,53 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+## Tiling & Workspaces — Spaceman
+
+Tiling & Workspaces adapts the design and window-management algorithms of **Spaceman** by Kit
+Langton, <https://github.com/anomalyco/spaceman>, which is MIT licensed. Tinycast's implementation
+is its own Swift, but the Dwindle and Columns layout trees, split-origin collapse, multi-display
+parking corner solver and crash-safe ledger, 6-tier relaunch window recall, per-app rules and
+default floating bundles, native-tab replacement reconciliation, workspace HUD, Window Overlay,
+Visual Switcher, and menu bar indicator follow that project:
+
+- `Tinycast/Features/Tiling/Model/`: `TilingWorkspaceID.swift`, `TilingSettings.swift`,
+  `TilingRule.swift`, `TilingLayoutTree.swift`, `TilingNavigation.swift`, `TilingParking.swift`,
+  `TilingWindowMemory.swift`, `TilingJournal.swift`, `TilingWorkspaceModel.swift`,
+  `TilingCommand.swift` and `TilingStore.swift`
+- `Tinycast/Features/Tiling/Service/`: `TilingWindowSnapshot.swift`, `TilingWindowApplier.swift`,
+  `TilingEventMonitor.swift` and `TilingSettingsFile.swift`
+- `Tinycast/Features/Tiling/UI/`: `TilingCoordinator.swift`, `TilingHUDController.swift`,
+  `TilingOverlayController.swift`, `TilingSwitcherController.swift`, `TilingMenuBarView.swift` and
+  `WorkspacesScreen.swift`
+- `Tinycast/Features/Tiling/Settings/`: `TilingSettingsView.swift`,
+  `TilingLayoutPreviewView.swift`, `TilingWorkspacesSection.swift`, `TilingRulesSection.swift`,
+  `TilingSetupSheet.swift` and `TilingDiagnosticsSheet.swift`
+- `Tests/tiling-test.swift`
+
+Its licence notice:
+
+```
+MIT License
+
+Copyright (c) 2026 Kit Langton
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

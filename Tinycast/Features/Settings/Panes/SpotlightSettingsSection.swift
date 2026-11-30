@@ -6,7 +6,7 @@ struct SpotlightSettingsSection: View {
             DisclosureGroup {
                 setup
             } label: {
-                SettingsRowTitle(.generalSpotlight, "Use Mycast with ⌘Space")
+                SettingsRowTitle(.generalSpotlight, "Use My Launcher with ⌘Space")
             }
             DisclosureGroup {
                 restore
@@ -30,15 +30,15 @@ struct SpotlightSettingsSection: View {
             Text("1. Open System Settings → Keyboard → Keyboard Shortcuts → Spotlight.")
             Text("Turn off Show Spotlight search, or assign it a different shortcut.")
             keyboardSettingsButton
-            Text("2. Quit other launchers or remove their ⌘Space shortcut, including other copies of Mycast.")
+            Text("2. Quit other launchers or remove their ⌘Space shortcut, including other copies of My Launcher.")
             Text("3. Click Show Launcher above, then press ⌘Space to record it.")
-            Text("4. Turn on Launch at login below so Mycast is available after you sign in.")
+            Text("4. Turn on Launch at login below so My Launcher is available after you sign in.")
             Text("""
                 Close Settings and press ⌘Space to test; if it fails, check Keyboard Shortcuts → Input Sources \
                 for conflicts, then record the shortcut again.
                 """)
             Text("""
-                For files in Mycast, enable File Search, grant Full Disk Access, choose Search Scopes, \
+                For files in My Launcher, enable File Search, grant Full Disk Access, choose Search Scopes, \
                 and turn on Show in launcher in Settings → File Search.
                 """)
             Text("You can keep Spotlight’s menu bar access and its separate ⌥⌘Space Finder search shortcut.")
@@ -50,7 +50,7 @@ struct SpotlightSettingsSection: View {
     private var restore: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             Text("""
-                1. Click Mycast’s Show Launcher recorder and press Delete to clear it, or record a different shortcut.
+                1. Click My Launcher’s Show Launcher recorder and press Delete to clear it, or record a different shortcut.
                 """)
             Text("""
                 2. In System Settings → Keyboard → Keyboard Shortcuts → Spotlight, turn on Show Spotlight search \
@@ -58,7 +58,7 @@ struct SpotlightSettingsSection: View {
                 """)
             keyboardSettingsButton
             Text("3. Close Settings and press ⌘Space to check that Spotlight opens.")
-            Text("If you no longer want Mycast to start automatically, turn off Launch at login below.")
+            Text("If you no longer want My Launcher to start automatically, turn off Launch at login below.")
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, Theme.Spacing.sm)
@@ -80,7 +80,7 @@ struct SpotlightSettingsSection: View {
                 also affects app update notifications.
                 """)
             Text("Turning off result categories changes what Spotlight shows; it is not an indexing off switch.")
-            Text("Mycast’s File Search uses a separate filename index with its own Search Scopes and Ignore Patterns.")
+            Text("My Launcher’s File Search uses a separate filename index with its own Search Scopes and Ignore Patterns.")
             Text("""
                 To undo an exclusion, remove it from Search Privacy; reindexing can temporarily increase background work.
                 """)

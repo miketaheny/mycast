@@ -22,13 +22,13 @@ struct InstalledCLIProvider: AIProvider {
 @MainActor
 private final class InstalledCLITurnRunner {
     private static let safetyInstructions = """
-        You are generating text inside Tinycast. Do not invoke tools, read files, inspect the \
+        You are generating text inside My Launcher. Do not invoke tools, read files, inspect the \
         environment, access external resources, or modify anything. Use only the conversation and \
         instructions in this request.
         """
     /// Built-ins are off by `--tools ""`, so this must not forbid what an armed MCP tool does.
     private static let toolSafetyInstructions = """
-        You are generating text inside Tinycast. The only tools you may use are the MCP tools \
+        You are generating text inside My Launcher. The only tools you may use are the MCP tools \
         supplied with this request, and you may use them for anything they offer. Do not run \
         commands, read files, inspect the environment, access external resources, or modify \
         anything except through them.
@@ -153,7 +153,7 @@ private final class InstalledCLITurnRunner {
         } catch {
             continuation.finish(
                 throwing: AIProviderError.unavailable(
-                    String(localized: "Tinycast could not prepare its private AI workspace.")))
+                    String(localized: "My Launcher could not prepare its private AI workspace.")))
             return
         }
 
@@ -172,7 +172,7 @@ private final class InstalledCLITurnRunner {
                 activeServers = []
                 continuation.finish(
                     throwing: AIProviderError.unavailable(
-                        String(localized: "Tinycast could not write its private MCP configuration.")))
+                        String(localized: "My Launcher could not write its private MCP configuration.")))
                 return
             }
             configURL = url
@@ -187,7 +187,7 @@ private final class InstalledCLITurnRunner {
                 try? FileManager.default.removeItem(at: url)
                 continuation.finish(
                     throwing: AIProviderError.unavailable(
-                        String(localized: "Tinycast could not write its private AI prompt.")))
+                        String(localized: "My Launcher could not write its private AI prompt.")))
                 return
             }
             grokPrompt = url
@@ -200,7 +200,7 @@ private final class InstalledCLITurnRunner {
             } catch {
                 continuation.finish(
                     throwing: AIProviderError.unavailable(
-                        String(localized: "Tinycast could not write its private image attachments.")))
+                        String(localized: "My Launcher could not write its private image attachments.")))
                 return
             }
             files += attachments
@@ -274,7 +274,7 @@ private final class InstalledCLITurnRunner {
         }
         // Framed as JSON, so a picture rides beside the text as a content block.
         guard let line = ClaudeControlProtocol.userMessage(prompt, images: images) else {
-            fail(String(localized: "Tinycast could not frame the request for \(kind.title)."))
+            fail(String(localized: "My Launcher could not frame the request for \(kind.title)."))
             return
         }
         // A tool loop answers on the same pipe, so an armed turn keeps stdin open for it.
@@ -377,7 +377,7 @@ private final class InstalledCLITurnRunner {
                 "--agent", InstalledAIKind.openCodeAgent,
                 "--model", effort.map { model + "#" + $0 } ?? model,
                 // A set title spares the turn a second model call to name its session.
-                "--title", "Tinycast"
+                "--title", "My Launcher"
             ] + attachments.flatMap { ["--file", $0.path] }
         case .grok:
             var result = [
@@ -475,7 +475,7 @@ private final class InstalledCLITurnRunner {
             return
         }
         if let id = frame.unsupportedRequestID {
-            let refusal = "Tinycast does not answer this request."
+            let refusal = "My Launcher does not answer this request."
             if let line = ClaudeControlProtocol.error(to: id, message: refusal) {
                 write(line, closing: false)
             }

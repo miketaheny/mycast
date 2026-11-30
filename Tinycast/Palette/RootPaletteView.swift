@@ -69,18 +69,13 @@ struct RootPaletteView: View {
             return QuicklinkEditorScreen(
                 coordinator: core.quicklinkCoordinator, openMenuCorner: menuCorner,
                 openInputMenu: openInputOptions)
-        case .clips:
-            return SavedClipListScreen(
-                coordinator: core.clipCoordinator, vm: vm, metrics: metrics, openMenuCorner: menuCorner,
-                openActions: openActions, openInputMenu: openInputOptions)
-        case .clipEditor:
-            return SavedClipEditorScreen(coordinator: core.clipCoordinator)
         case .snippets:
             return SnippetsScreen(
                 store: snippets, core: core, vm: vm, openActions: openActions)
         case .snippetEditor:
             return SnippetEditorScreen(
-                coordinator: core.snippetCoordinator, openInputMenu: openInputOptions)
+                coordinator: core.snippetCoordinator, openMenuCorner: menuCorner,
+                openInputMenu: openInputOptions)
         case .emoji:
             return EmojiScreen(
                 index: emojiIndex, frequent: frequentEmoji, pinned: core.pinnedEmoji, core: core, vm: vm,
@@ -99,6 +94,9 @@ struct RootPaletteView: View {
         case .roomWindows:
             return RoomPickerScreen(
                 coordinator: core.roomCoordinator, session: core.roomSession, vm: vm)
+        case .workspaces:
+            return WorkspacesScreen(
+                coordinator: core.tilingCoordinator, store: core.tilingStore, vm: vm)
         case .schedule:
             return ScheduleScreen(
                 store: calendarStore, clock: meetingClock, core: core, vm: vm,
@@ -225,10 +223,10 @@ struct RootPaletteView: View {
                         openURL(url)
                     }
                 },
-                PopoverMenuItem(title: String(localized: "About Tinycast"), systemImage: "info.circle") {
+                PopoverMenuItem(title: String(localized: "About My Launcher"), systemImage: "info.circle") {
                     core.settingsCoordinator.showAbout()
                 },
-                PopoverMenuItem(title: String(localized: "Support Tinycast"), systemImage: "heart") {
+                PopoverMenuItem(title: String(localized: "Support My Launcher"), systemImage: "heart") {
                     core.supportCoordinator.showSupport()
                 },
                 PopoverMenuItem(
@@ -1093,7 +1091,6 @@ struct RootPaletteView: View {
         {
         case .extensionAccessory: toggleExtensionSearchAccessory()
         case .clipboardFilter: toggleClipboardFilter()
-        case .clipsFilter: core.clipCoordinator.requestFilterMenu()
         case .fileSearchFilter: toggleFileSearchFilter()
         case .emojiCategory: toggleEmojiCategory()
         case .aiModel: toggleAIModel()
@@ -1536,10 +1533,7 @@ struct RootPaletteView: View {
             core.quicklinkCoordinator.cancelQuicklinkEditing()
             return
         }
-        if vm.mode == .clipEditor {
-            core.clipCoordinator.cancelClipEditing()
-            return
-        }
+
         if vm.mode == .snippetEditor {
             core.snippetCoordinator.cancelSnippetEditing()
             return

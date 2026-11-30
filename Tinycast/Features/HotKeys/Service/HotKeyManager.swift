@@ -30,6 +30,8 @@ final class HotKeyManager {
     var onRunWindowLayout: ((UUID) -> Void)?
     var onEnterRoom: ((UUID) -> Void)?
     var onRunCustomWindowSize: ((UUID) -> Void)?
+    var onTilingSwitchWorkspace: ((TilingWorkspaceID) -> Void)?
+    var onTilingMoveToWorkspace: ((TilingWorkspaceID) -> Void)?
     var onOpenQuicklink: ((UUID) -> Void)?
     var onRunQuickAction: ((UUID) -> Void)?
     var onRunAppleShortcut: ((UUID) -> Void)?
@@ -231,7 +233,8 @@ final class HotKeyManager {
             index(id, bound: binding != nil, key: boundSnippetKey)
         case .extensionCommand(let entryID):
             index(entryID, bound: binding != nil, key: boundExtensionCommandKey)
-        case .togglePalette, .dictation, .command, .systemAction, .windowCommand:
+        case .togglePalette, .dictation, .command, .systemAction, .windowCommand,
+            .tilingSwitchWorkspace, .tilingMoveToWorkspace:
             break
         }
         candidateActionsCache = nil
@@ -353,6 +356,8 @@ final class HotKeyManager {
         actions += boundExtensionCommandEntryIDs.map { .extensionCommand(entryID: $0) }
         actions += SystemAction.ID.allCases.map { .systemAction(id: $0) }
         actions += WindowCommand.ID.allCases.map { .windowCommand(id: $0) }
+        actions += TilingWorkspaceID.allPossible.map { .tilingSwitchWorkspace(id: $0) }
+        actions += TilingWorkspaceID.allPossible.map { .tilingMoveToWorkspace(id: $0) }
         candidateActionsCache = actions
         return actions
     }
@@ -379,6 +384,10 @@ final class HotKeyManager {
             return displayName?(action) ?? String(localized: "Room")
         case .customWindowSize:
             return displayName?(action) ?? String(localized: "Custom Size")
+        case .tilingSwitchWorkspace(let id):
+            return String(localized: "Switch to Workspace \(id.rawValue)")
+        case .tilingMoveToWorkspace(let id):
+            return String(localized: "Move Window to Workspace \(id.rawValue)")
         case .quicklink:
             return displayName?(action) ?? String(localized: "Quicklink")
         case .quickAction:
@@ -436,6 +445,8 @@ final class HotKeyManager {
         case .windowLayout(let id): onRunWindowLayout?(id)
         case .windowRoom(let id): onEnterRoom?(id)
         case .customWindowSize(let id): onRunCustomWindowSize?(id)
+        case .tilingSwitchWorkspace(let id): onTilingSwitchWorkspace?(id)
+        case .tilingMoveToWorkspace(let id): onTilingMoveToWorkspace?(id)
         case .quicklink(let id): onOpenQuicklink?(id)
         case .quickAction(let id): onRunQuickAction?(id)
         case .appleShortcut(let id): onRunAppleShortcut?(id)

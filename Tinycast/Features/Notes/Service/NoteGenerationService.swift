@@ -102,7 +102,7 @@ enum NoteGenerationService {
                 finished = true
             case .toolCallRequested, .toolCall, .toolResult, .searching, .searched:
                 throw AIProviderError.malformedResponse
-            case .thinking, .reasoning, .usage:
+            case .thinking, .reasoning, .usage, .responseOutput:
                 break
             }
         }

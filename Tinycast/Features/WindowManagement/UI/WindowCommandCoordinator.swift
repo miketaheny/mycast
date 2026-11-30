@@ -8,16 +8,19 @@ final class WindowCommandCoordinator {
     private let windowMover: WindowMover
     private let spaceSwitcher: SpaceSwitcher
     private let customSizes: CustomWindowSizeStore
+    private let onManualWindowCommand: () -> Void
 
     init(
         settings: AppSettings, paletteCoordinator: PaletteCoordinator, windowMover: WindowMover,
-        spaceSwitcher: SpaceSwitcher, customSizes: CustomWindowSizeStore
+        spaceSwitcher: SpaceSwitcher, customSizes: CustomWindowSizeStore,
+        onManualWindowCommand: @escaping () -> Void = {}
     ) {
         self.settings = settings
         self.paletteCoordinator = paletteCoordinator
         self.windowMover = windowMover
         self.spaceSwitcher = spaceSwitcher
         self.customSizes = customSizes
+        self.onManualWindowCommand = onManualWindowCommand
     }
 
     func runWindowCommand(id: WindowCommand.ID) {
@@ -28,9 +31,11 @@ final class WindowCommandCoordinator {
             spaceSwitcher.perform(direction)
             return
         }
+        onManualWindowCommand()
         windowMover.perform(
             id, target: handOffTarget(), gap: CGFloat(settings.windowGap),
-            cycle: settings.windowCycle)
+            cycle: settings.windowCycle, wrapsDisplays: settings.windowWrapsDisplays,
+            keepsProportions: settings.windowKeepsProportions)
     }
 
     func placeWindow(id: WindowCommand.ID, application: NSRunningApplication) throws {
@@ -40,16 +45,18 @@ final class WindowCommandCoordinator {
             !application.isTerminated
         else { throw SiriFailure.unavailable }
         guard Permissions.isAccessibilityTrusted() else {
-            throw SiriFailure.operation(String(localized: "Enable Mycast Accessibility access before arranging windows."))
+            throw SiriFailure.operation(String(localized: "Enable My Launcher Accessibility access before arranging windows."))
         }
         guard windowMover.perform(
-            id, target: .external(application), gap: CGFloat(settings.windowGap), cycle: settings.windowCycle)
+            id, target: .external(application), gap: CGFloat(settings.windowGap), cycle: settings.windowCycle,
+            wrapsDisplays: settings.windowWrapsDisplays, keepsProportions: settings.windowKeepsProportions)
         else { throw SiriFailure.noWindow }
     }
 
     /// The same funnel for a custom size, so the feature switch gates it identically.
     func runCustomWindowSize(id: UUID) {
         guard settings.windowManagementEnabled, let size = customSizes.size(id: id) else { return }
+        onManualWindowCommand()
         windowMover.perform(size, target: handOffTarget(), gap: CGFloat(settings.windowGap))
     }
 

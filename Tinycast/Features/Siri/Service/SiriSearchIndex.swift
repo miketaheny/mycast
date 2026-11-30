@@ -30,14 +30,6 @@ final class SiriSearchIndex: SiriIndexing {
             try await index.indexAppEntities(records.map {
                 SiriNoteEntity(record: $0, scope: bundleIdentifier, indexContent: true)
             })
-        case .clip:
-            try await index.indexAppEntities(records.map {
-                SiriClipEntity(record: $0, scope: bundleIdentifier, indexContent: true)
-            })
-        case .recording:
-            try await index.indexAppEntities(records.map {
-                SiriRecordingEntity(record: $0, scope: bundleIdentifier, indexContent: true)
-            })
         case .application, .quicklink, .windowLayout, .appleShortcut: break
         }
     }
@@ -49,8 +41,6 @@ final class SiriSearchIndex: SiriIndexing {
             guard !ids.isEmpty else { continue }
             switch kind {
             case .note: try await index.deleteAppEntities(identifiedBy: ids, ofType: SiriNoteEntity.self)
-            case .clip: try await index.deleteAppEntities(identifiedBy: ids, ofType: SiriClipEntity.self)
-            case .recording: try await index.deleteAppEntities(identifiedBy: ids, ofType: SiriRecordingEntity.self)
             case .application, .quicklink, .windowLayout, .appleShortcut: break
             }
         }
@@ -60,8 +50,6 @@ final class SiriSearchIndex: SiriIndexing {
         let index = CSSearchableIndex(name: bundleIdentifier + ".siri")
         switch kind {
         case .note: try await index.deleteAppEntities(ofType: SiriNoteEntity.self)
-        case .clip: try await index.deleteAppEntities(ofType: SiriClipEntity.self)
-        case .recording: try await index.deleteAppEntities(ofType: SiriRecordingEntity.self)
         case .application, .quicklink, .windowLayout, .appleShortcut: break
         }
     }

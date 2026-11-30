@@ -38,6 +38,7 @@ struct AISettingsView: View {
                 chatSection
                 conversationsSection
                 systemPromptSection
+                ChatPresetsSection()
                 MCPSettingsSection()
             }
             .settingsEnabled(appSettings.aiEnabled)
@@ -189,14 +190,14 @@ struct AISettingsView: View {
         return Section {
             Toggle(isOn: $settings.systemPromptEnabled) {
                 SettingsRowTitle(.aiSystemPrompt, "Send a system prompt")
-                Text("Off also skips Tinycast's own prompt.")
+                Text("Off also skips My Launcher's own prompt.")
             }
             SystemPromptEditor(text: $settings.systemPrompt)
                 .settingsEnabled(settings.systemPromptEnabled)
         } header: {
             SettingsSectionHeader(.aiSystemPrompt)
         } footer: {
-            Text("Sent before every message, after Tinycast's own. Both are billed each turn.")
+            Text("Sent before every message, after My Launcher's own. Both are billed each turn.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

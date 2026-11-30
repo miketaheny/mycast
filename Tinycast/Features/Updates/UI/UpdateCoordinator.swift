@@ -82,7 +82,7 @@ final class UpdateCoordinator {
             } else if answered {
                 stage = .upToDate
             } else {
-                stage = .failed(.downloadFailed(String(localized: "Tinycast could not reach GitHub.")))
+                stage = .failed(.downloadFailed(String(localized: "My Launcher could not reach GitHub.")))
             }
         }
     }

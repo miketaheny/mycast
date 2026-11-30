@@ -44,10 +44,12 @@ struct WindowLayoutsSection: View {
             Button {
                 core.windowLayoutCoordinator.captureWindowLayout()
             } label: {
-                SettingsRowTitle(.windowManagementLayouts, "Create Layout from Current Windows")
+                SettingsRowTitle(.windowManagementLayouts, "Save Current Layout…")
             }
         } header: {
             SettingsSectionHeader(.windowManagementLayouts)
+        } footer: {
+            Text("Name an arrangement, then restore it from the launcher or with a shortcut.")
         }
     }
 

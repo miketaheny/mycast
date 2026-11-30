@@ -353,7 +353,7 @@ enum SystemActionRunner {
             throw SystemActionFailure(
                 String(
                     localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
+                        Allow My Launcher to control your Mac in Accessibility settings, then try again.
                         """),
                 settings: .accessibility)
         }
@@ -474,7 +474,7 @@ enum SystemActionRunner {
             throw SystemActionFailure(
                 String(
                     localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
+                        Allow My Launcher to control your Mac in Accessibility settings, then try again.
                         """),
                 settings: .accessibility)
         }
@@ -492,7 +492,7 @@ enum SystemActionRunner {
                 throw SystemActionFailure(
                     String(
                         localized: """
-                            This version of Notification Center exposes no dismiss control Tinycast can use.
+                            This version of Notification Center exposes no dismiss control My Launcher can use.
                             """))
             }
             let result = AXUIElementPerformAction(notification, action as CFString)
@@ -574,7 +574,7 @@ enum SystemActionRunner {
             if getPower() == requested { return requested == 1 }
         }
         throw SystemActionFailure(
-            String(localized: "Bluetooth did not change state. Check Tinycast’s Bluetooth permission."),
+            String(localized: "Bluetooth did not change state. Check My Launcher’s Bluetooth permission."),
             settings: .bluetooth)
     }
 
@@ -604,7 +604,7 @@ enum SystemActionRunner {
                 throw SystemActionFailure(
                     String(
                         localized: """
-                            Allow Tinycast to control the requested app in Automation settings, \
+                            Allow My Launcher to control the requested app in Automation settings, \
                             then try again.
                             """),
                     settings: .automation)

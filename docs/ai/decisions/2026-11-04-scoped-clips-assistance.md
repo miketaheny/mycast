@@ -1,5 +1,7 @@
 # Scoped Siri assistance for saved clips
 
+Status: Retired by the user’s November 4, 2026 request to remove launcher capture integrations. This document is historical.
+
 Date: 2026-11-04  
 Status: Implemented locally following the request to adapt and execute the Niffl Siri plan;
 preview and visual acceptance limits are tracked in the adapted plan.

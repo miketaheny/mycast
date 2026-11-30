@@ -448,6 +448,10 @@ final class AppSettings {
         didSet { defaults.set(snippetsFolder, forKey: Key.snippetsFolder.rawValue) }
     }
 
+    var snippetDefaultAction: SnippetDefaultAction {
+        didSet { defaults.set(snippetDefaultAction.rawValue, forKey: Key.snippetDefaultAction.rawValue) }
+    }
+
     var navigationEnabled: Bool {
         didSet { defaults.set(navigationEnabled, forKey: Key.navigationEnabled.rawValue) }
     }
@@ -584,6 +588,10 @@ final class AppSettings {
         }
     }
 
+    var windowPlacementEnabled: Bool {
+        didSet { defaults.set(windowPlacementEnabled, forKey: Key.windowPlacementEnabled.rawValue) }
+    }
+
     var windowManagementShowInLauncher: Bool {
         didSet {
             defaults.set(
@@ -611,9 +619,158 @@ final class AppSettings {
         }
     }
 
+    var tilingEnabled: Bool {
+        didSet { defaults.set(tilingEnabled, forKey: Key.tilingEnabled.rawValue) }
+    }
+
+    var tilingShowInLauncher: Bool {
+        didSet { defaults.set(tilingShowInLauncher, forKey: Key.tilingShowInLauncher.rawValue) }
+    }
+
+    var tilingLayoutMode: TilingLayoutMode {
+        didSet { defaults.set(tilingLayoutMode.rawValue, forKey: Key.tilingLayoutMode.rawValue) }
+    }
+
+    var tilingInnerGap: Int {
+        didSet { defaults.set(tilingInnerGap, forKey: Key.tilingInnerGap.rawValue) }
+    }
+
+    var tilingOuterGap: Int {
+        didSet { defaults.set(tilingOuterGap, forKey: Key.tilingOuterGap.rawValue) }
+    }
+
+    /// -1 means follow `tilingOuterGap`.
+    var tilingTopGap: Int {
+        didSet { defaults.set(tilingTopGap, forKey: Key.tilingTopGap.rawValue) }
+    }
+
+    var tilingBottomGap: Int {
+        didSet { defaults.set(tilingBottomGap, forKey: Key.tilingBottomGap.rawValue) }
+    }
+
+    var tilingLeftGap: Int {
+        didSet { defaults.set(tilingLeftGap, forKey: Key.tilingLeftGap.rawValue) }
+    }
+
+    var tilingRightGap: Int {
+        didSet { defaults.set(tilingRightGap, forKey: Key.tilingRightGap.rawValue) }
+    }
+
+    var tilingSingleWindowMaxWidth: Int {
+        didSet {
+            defaults.set(tilingSingleWindowMaxWidth, forKey: Key.tilingSingleWindowMaxWidth.rawValue)
+        }
+    }
+
+    var tilingSingleWindowMaxHeight: Int {
+        didSet {
+            defaults.set(tilingSingleWindowMaxHeight, forKey: Key.tilingSingleWindowMaxHeight.rawValue)
+        }
+    }
+
+    var tilingHUDStyle: TilingHUDStyle {
+        didSet { defaults.set(tilingHUDStyle.rawValue, forKey: Key.tilingHUDStyle.rawValue) }
+    }
+
+    var tilingHUDPosition: TilingHUDPosition {
+        didSet { defaults.set(tilingHUDPosition.rawValue, forKey: Key.tilingHUDPosition.rawValue) }
+    }
+
+    var tilingMenuBarStyle: TilingMenuBarStyle {
+        didSet { defaults.set(tilingMenuBarStyle.rawValue, forKey: Key.tilingMenuBarStyle.rawValue) }
+    }
+
+    var tilingPhysicalDisplayOrder: Bool {
+        didSet {
+            defaults.set(tilingPhysicalDisplayOrder, forKey: Key.tilingPhysicalDisplayOrder.rawValue)
+        }
+    }
+
+    var tilingPauseOnBuiltinDisplay: Bool {
+        didSet {
+            defaults.set(tilingPauseOnBuiltinDisplay, forKey: Key.tilingPauseOnBuiltinDisplay.rawValue)
+        }
+    }
+
+    var tilingTrackpadSwipe: TilingTrackpadSwipe {
+        didSet { defaults.set(tilingTrackpadSwipe.rawValue, forKey: Key.tilingTrackpadSwipe.rawValue) }
+    }
+
+    var tilingMouseFollowsFocus: TilingMouseFollowsFocus {
+        didSet {
+            defaults.set(tilingMouseFollowsFocus.rawValue, forKey: Key.tilingMouseFollowsFocus.rawValue)
+        }
+    }
+
+    var tilingFocusFollowsMouse: Bool {
+        didSet {
+            defaults.set(tilingFocusFollowsMouse, forKey: Key.tilingFocusFollowsMouse.rawValue)
+        }
+    }
+
+    var tilingRecentFocus: Bool {
+        didSet { defaults.set(tilingRecentFocus, forKey: Key.tilingRecentFocus.rawValue) }
+    }
+
+    var tilingOptionClickKeepVisible: Bool {
+        didSet {
+            defaults.set(tilingOptionClickKeepVisible, forKey: Key.tilingOptionClickKeepVisible.rawValue)
+        }
+    }
+
+    var tilingFloatFollowsDisplay: Bool {
+        didSet {
+            defaults.set(tilingFloatFollowsDisplay, forKey: Key.tilingFloatFollowsDisplay.rawValue)
+        }
+    }
+
+    var tilingPortraitEdgeRows: Bool {
+        didSet {
+            defaults.set(tilingPortraitEdgeRows, forKey: Key.tilingPortraitEdgeRows.rawValue)
+        }
+    }
+
+    var tilingEmptyWorkspaceFocus: Bool {
+        didSet {
+            defaults.set(tilingEmptyWorkspaceFocus, forKey: Key.tilingEmptyWorkspaceFocus.rawValue)
+        }
+    }
+
+    var tilingScratchpadEnabled: Bool {
+        didSet {
+            defaults.set(tilingScratchpadEnabled, forKey: Key.tilingScratchpadEnabled.rawValue)
+        }
+    }
+
+    var tilingWindowOverlayEnabled: Bool {
+        didSet {
+            defaults.set(tilingWindowOverlayEnabled, forKey: Key.tilingWindowOverlayEnabled.rawValue)
+        }
+    }
+
+    var tilingCommandTabEnabled: Bool {
+        didSet {
+            defaults.set(tilingCommandTabEnabled, forKey: Key.tilingCommandTabEnabled.rawValue)
+        }
+    }
+
+    var tilingBaseModifier: TilingBaseModifier {
+        didSet { defaults.set(tilingBaseModifier.rawValue, forKey: Key.tilingBaseModifier.rawValue) }
+    }
+
     /// What re-triggering a half does: nothing, step its size, or walk it across the displays.
     var windowCycle: WindowCycle {
         didSet { defaults.set(windowCycle.rawValue, forKey: Key.windowCycle.rawValue) }
+    }
+
+    var windowWrapsDisplays: Bool {
+        didSet { defaults.set(windowWrapsDisplays, forKey: Key.windowWrapsDisplays.rawValue) }
+    }
+
+    var windowKeepsProportions: Bool {
+        didSet {
+            defaults.set(windowKeepsProportions, forKey: Key.windowKeepsProportions.rawValue)
+        }
     }
 
     /// Off means fully off, down to a still-registered shortcut opening nothing.
@@ -818,6 +975,9 @@ final class AppSettings {
             defaults.object(forKey: Key.snippetsShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.snippetsShowInLauncher.rawValue)
         snippetsFolder = defaults.string(forKey: Key.snippetsFolder.rawValue)
+        snippetDefaultAction =
+            defaults.string(forKey: Key.snippetDefaultAction.rawValue)
+            .flatMap(SnippetDefaultAction.init) ?? .paste
         // Opt-in, unlike its siblings: until it is asked for, nothing about extensions is loaded.
         extensionsEnabled = defaults.bool(forKey: Key.extensionsEnabled.rawValue)
         extensionsShowInLauncher =
@@ -871,6 +1031,7 @@ final class AppSettings {
             defaults.stringArray(forKey: Key.menuSearchDisabledApps.rawValue) ?? []
         menuSearchShowsAppleMenu = defaults.bool(forKey: Key.menuSearchShowsAppleMenu.rawValue)
         windowManagementEnabled = defaults.bool(forKey: Key.windowManagementEnabled.rawValue)
+        windowPlacementEnabled = defaults.bool(forKey: Key.windowPlacementEnabled.rawValue)
         windowManagementShowInLauncher =
             defaults.object(forKey: Key.windowManagementShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.windowManagementShowInLauncher.rawValue)
@@ -878,12 +1039,72 @@ final class AppSettings {
         windowGap = defaults.integer(forKey: Key.windowGap.rawValue)
         windowCycle =
             defaults.string(forKey: Key.windowCycle.rawValue).flatMap(WindowCycle.init) ?? .off
+        windowWrapsDisplays =
+            defaults.object(forKey: Key.windowWrapsDisplays.rawValue) == nil
+            || defaults.bool(forKey: Key.windowWrapsDisplays.rawValue)
+        windowKeepsProportions =
+            defaults.object(forKey: Key.windowKeepsProportions.rawValue) == nil
+            || defaults.bool(forKey: Key.windowKeepsProportions.rawValue)
         windowLayoutsShowInLauncher =
             defaults.object(forKey: Key.windowLayoutsShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.windowLayoutsShowInLauncher.rawValue)
         windowRoomsShowInLauncher =
             defaults.object(forKey: Key.windowRoomsShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.windowRoomsShowInLauncher.rawValue)
+        tilingEnabled = defaults.bool(forKey: Key.tilingEnabled.rawValue)
+        tilingShowInLauncher =
+            defaults.object(forKey: Key.tilingShowInLauncher.rawValue) == nil
+            || defaults.bool(forKey: Key.tilingShowInLauncher.rawValue)
+        tilingLayoutMode =
+            defaults.string(forKey: Key.tilingLayoutMode.rawValue)
+            .flatMap(TilingLayoutMode.init) ?? .dwindle
+        tilingInnerGap = defaults.integer(forKey: Key.tilingInnerGap.rawValue)
+        tilingOuterGap = defaults.integer(forKey: Key.tilingOuterGap.rawValue)
+        tilingTopGap =
+            defaults.object(forKey: Key.tilingTopGap.rawValue) == nil
+            ? -1 : defaults.integer(forKey: Key.tilingTopGap.rawValue)
+        tilingBottomGap =
+            defaults.object(forKey: Key.tilingBottomGap.rawValue) == nil
+            ? -1 : defaults.integer(forKey: Key.tilingBottomGap.rawValue)
+        tilingLeftGap =
+            defaults.object(forKey: Key.tilingLeftGap.rawValue) == nil
+            ? -1 : defaults.integer(forKey: Key.tilingLeftGap.rawValue)
+        tilingRightGap =
+            defaults.object(forKey: Key.tilingRightGap.rawValue) == nil
+            ? -1 : defaults.integer(forKey: Key.tilingRightGap.rawValue)
+        tilingSingleWindowMaxWidth = defaults.integer(forKey: Key.tilingSingleWindowMaxWidth.rawValue)
+        tilingSingleWindowMaxHeight = defaults.integer(forKey: Key.tilingSingleWindowMaxHeight.rawValue)
+        tilingHUDStyle =
+            defaults.string(forKey: Key.tilingHUDStyle.rawValue)
+            .flatMap(TilingHUDStyle.init) ?? .icons
+        tilingHUDPosition =
+            defaults.string(forKey: Key.tilingHUDPosition.rawValue)
+            .flatMap(TilingHUDPosition.init) ?? .bottom
+        tilingMenuBarStyle =
+            defaults.string(forKey: Key.tilingMenuBarStyle.rawValue)
+            .flatMap(TilingMenuBarStyle.init) ?? .full
+        tilingPhysicalDisplayOrder = defaults.bool(forKey: Key.tilingPhysicalDisplayOrder.rawValue)
+        tilingPauseOnBuiltinDisplay = defaults.bool(forKey: Key.tilingPauseOnBuiltinDisplay.rawValue)
+        tilingTrackpadSwipe =
+            defaults.string(forKey: Key.tilingTrackpadSwipe.rawValue)
+            .flatMap(TilingTrackpadSwipe.init) ?? .threeFinger
+        tilingMouseFollowsFocus =
+            defaults.string(forKey: Key.tilingMouseFollowsFocus.rawValue)
+            .flatMap(TilingMouseFollowsFocus.init) ?? .off
+        tilingFocusFollowsMouse = defaults.bool(forKey: Key.tilingFocusFollowsMouse.rawValue)
+        tilingRecentFocus = defaults.bool(forKey: Key.tilingRecentFocus.rawValue)
+        tilingOptionClickKeepVisible =
+            defaults.object(forKey: Key.tilingOptionClickKeepVisible.rawValue) == nil
+            || defaults.bool(forKey: Key.tilingOptionClickKeepVisible.rawValue)
+        tilingFloatFollowsDisplay = defaults.bool(forKey: Key.tilingFloatFollowsDisplay.rawValue)
+        tilingPortraitEdgeRows = defaults.bool(forKey: Key.tilingPortraitEdgeRows.rawValue)
+        tilingEmptyWorkspaceFocus = defaults.bool(forKey: Key.tilingEmptyWorkspaceFocus.rawValue)
+        tilingScratchpadEnabled = defaults.bool(forKey: Key.tilingScratchpadEnabled.rawValue)
+        tilingWindowOverlayEnabled = defaults.bool(forKey: Key.tilingWindowOverlayEnabled.rawValue)
+        tilingCommandTabEnabled = defaults.bool(forKey: Key.tilingCommandTabEnabled.rawValue)
+        tilingBaseModifier =
+            defaults.string(forKey: Key.tilingBaseModifier.rawValue)
+            .flatMap(TilingBaseModifier.init) ?? .option
         quicklinksEnabled = defaults.bool(forKey: Key.quicklinksEnabled.rawValue)
         quicklinksShowInLauncher =
             defaults.object(forKey: Key.quicklinksShowInLauncher.rawValue) == nil

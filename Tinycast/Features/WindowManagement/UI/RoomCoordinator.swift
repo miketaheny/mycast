@@ -215,7 +215,10 @@ final class RoomCoordinator {
         let context = RoomRunner.Context(
             gap: gap, displayUUID: targetDisplayUUID,
             claimed: store.claimedWindowIDs(excluding: room.id), minimums: minimums, ledger: ledger)
+        let tiling = core.tilingCoordinator
+        let tilingHold = tiling.beginExternalArrangement()
         inTurn { [weak self] in
+            defer { tiling.endExternalArrangement(tilingHold) }
             let outcome = await RoomRunner.enter(room, context: context)
             guard let self else { return }
             self.isEntering = false
@@ -538,7 +541,7 @@ final class RoomCoordinator {
 
     private func reportPermissionFailure() async {
         let openSettings = await core.reportFailure(
-            title: String(localized: "Tinycast Needs Accessibility Access"),
+            title: String(localized: "My Launcher Needs Accessibility Access"),
             message: String(localized: "Rooms move and hide other apps' windows."),
             symbol: Room.sfSymbol, recovery: String(localized: "Open Settings"))
         if openSettings { Permissions.openAccessibilitySettings() }
