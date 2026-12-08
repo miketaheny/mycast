@@ -145,7 +145,7 @@ If a change touches anything in the right column, the harness on the left is man
 | Harness | Guards |
 | --- | --- |
 | `fuzz-test` | `Launcher/Model/LauncherMatch.swift`, `LauncherOrder.swift`, `LauncherSuggestions.swift`, `EntryNaming.swift`, `ScriptRomanization.swift`, `SearchRelevance.swift`, `LauncherRankingStore.swift` — **a new ranking complaint is a new case in its `denseIndex`** |
-| `file-search-test` | `FileSearch/Model/`: folding, masks, scoring, ignore rules, priors, scopes |
+| `file-search-test` | `FileSearch/Model/`: folding, masks, scoring, ignore rules, priors, scopes; `Platform/QuickLookPolicy.swift`'s previewable types |
 | `file-index-test` | `FileIndexCrawler`, `FileIndexSnapshot`, `FileIndex`: a real fixture crawled, written, mapped, searched and live-updated |
 | `file-search-session-test` | serialized query execution, coalescing, cancellation and refresh |
 | `menu-search-test` | `MenuSearch/Model/` decisions, `MenuSearch/Service/` session filtering, the shared `FuzzyMatch` scorer |
@@ -164,7 +164,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `clipboard-search-test` | Ordinary and OCR result ordering, opt-in lifecycle, cancellation, pins and type filters |
 | `clipboard-text-test` | Apple Vision/PDF extraction, scheduling, retry backoff and recovery |
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
-| `clipboard-test` | Clipboard storage, filters and file kinds; stale captures after clear/close and orphan blob cleanup |
+| `clipboard-test` | Clipboard storage, filters and file kinds, which entries offer Quick Look; stale captures after clear/close and orphan blob cleanup |
 | `siri-test` | Shared Siri settings, coordinator and Notes entity indexing — default-deny consent, revocation and stale identities |
 | `quick-action-runner-test` | Shipped Quick Action runner — completed output before replacement, incomplete stream refusal and buffered-result rejection after PCC revocation |
 | `clipboard-coordinator-test` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects |
@@ -233,6 +233,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `update-check-test` | `UpdateCheckStore` — stopping, in-flight cancellation, cached prompt suppression, restart and independent manual checking |
 | `support-test` | `Support/Model/` — when the support reminder comes due, and a clock moved backwards |
 | `ai-provider-test` | `AI/Model/` and `AISettingsStore` — instruction composition, provider requests and streams, route settings, protocol framing and CLI launch encodings |
+| `opencode-catalog-test` | `OpenCodeCatalogService` and `OpenCodeServer` against `ai-fixtures/opencode-server-stub.js` — waiting for plugins, signed out, a failed start, the timeout, and that the server always stops |
 | `ai-responses-test` | Responses stream/tool replay, provider search/citations, reasoning declarations and output-token ceilings |
 | `ai-chat-test` | Chat history, preset persistence/stamps, instruction composition and tool-loop behavior |
 | `apple-intelligence-test` | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in |
@@ -498,7 +499,8 @@ The retired recording/clip Siri evaluation target and its capture fixtures are n
   it Off in the list and lists it under Off in both menus
 - Compact mode: Left/Right traverses Search and the visible buttons without wrapping; Down expands
   Search or opens a selected shortcut, Return opens only a shortcut, and typing/pasting starts Search
-- Compact mode: Escape at expanded root clears text, then collapses, then closes under both preferences
+- Compact mode: Escape at expanded root clears text and collapses in one press, then closes, under
+  both preferences
 - Compact mode: a round button per enabled configured shortcut; the
   capsule fills the rest, the whole width with none on. Each summon and each cleared query buds them out
   of the capsule's end, the last one never clipped at the window's edge; with Show animations off they
@@ -561,6 +563,9 @@ The retired recording/clip Siri evaluation target and its capture fixtures are n
 - ⌃⇧X asks first, through Tinycast's own dialog; Cancel and Esc both leave every entry in place
 - ↵ pastes into the previous app; ⌥↵ pastes without closing the palette
 - ⌃⌘↵ pastes as plain text: a text entry as typed, a file entry as its path rather than the file
+- ⌘Y and ⌘K → Quick Look open a captured image, titled **Image**, and a copied PDF; a text entry, a ZIP and a
+  folder have no row and ⌘Y does nothing; Escape and ⌘Y close it onto the same row, and holding ⌘Y keeps it open
+- With Quick Look open, deleting the entry from its right-click menu closes the panel
 - Default action ▸ Paste as Plain Text: ↵ pastes plain, ⌃⌘↵ pastes, ⌘↵ still copies; an image
   entry's ↵ still pastes the image and its ⌘K menu has no plain row
 - ⇧⌘T on an image row and on an image-file row copies the recognized text, and the ⌘K menu carries
@@ -693,6 +698,10 @@ The retired recording/clip Siri evaluation target and its capture fixtures are n
 - Creating, renaming and deleting a file in `~/Desktop` shows in results within a second
 - **Rebuild Index** rebuilds while the old index keeps answering
 - Return opens, Command-Return reveals in Finder, and Copy Path keeps the palette open with a HUD
+- ⌘Y and ⌘K → Quick Look open an image, PDF, text file and movie, and the movie plays; a `.yml`, `.zip` or
+  folder has no row and ⌘Y does nothing
+- Escape, Space and ⌘Y close Quick Look onto the same row, and typing reaches the search field
+- With Quick Look open, clicking another app closes it and the palette; it also opens over a full-screen app
 - A file and a folder drag into Finder as copies and into a browser's upload field; a cancelled drag
   flies back and leaves the palette up, a landed one hides it
 - Replacing a query quickly never lets an older result list overwrite the current query

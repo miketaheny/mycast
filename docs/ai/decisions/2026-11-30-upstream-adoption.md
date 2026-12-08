@@ -9,6 +9,9 @@ window placement memory, and `Tiling & Workspaces`.
 
 ## Baseline for future monthly reviews
 
+Superseded by [2026-12-08-upstream-adoption.md](2026-12-08-upstream-adoption.md).
+
+
 - **Reviewed upstream HEAD:** `ea30b309809b1337a7716c4239a28a119d831fc5` (`v0.17.0` + `#2005`).
 - Future monthly runs of [.agents/skills/upstream-review/SKILL.md](../../../.agents/skills/upstream-review/SKILL.md)
   start from `ea30b309..upstream/main`.

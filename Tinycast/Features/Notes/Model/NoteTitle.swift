@@ -38,6 +38,29 @@ enum NoteTitle {
         return nil
     }
 
+    /// The filename an unnamed note takes from its first line, once a later line ends that title.
+    static func fileName(from source: String, requiresSettledLine: Bool) -> String? {
+        guard let line = firstLine(of: source) else { return nil }
+        if requiresSettledLine {
+            let head = String(source.prefix(scanLimit))
+            let markdown = NoteMarkdownParser.parse(head)
+            let text = head as NSString
+            guard let titled = markdown.lines.first(where: {
+                !visibleText(of: $0, in: markdown, text: text).isEmpty
+            }), NSMaxRange(titled.range) > NSMaxRange(titled.contentRange)
+            else { return nil }
+        }
+        var name = line.replacing("/", with: "-").replacing(":", with: "-")
+        name = String(name.drop { $0 == "." || $0.isWhitespace })
+        while name.utf8.count > fileNameByteLimit { name.removeLast() }
+        name = name.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !isUnnamed(name) else { return nil }
+        return name
+    }
+
+    /// Leaves room under APFS's 255-byte name limit for ` 99.md` and a `(This Mac)` set-aside.
+    private static let fileNameByteLimit = 200
+
     /// A line as it reads when rendered, with the setting on or off: syntax never titles a note.
     private static func visibleText(
         of line: NoteMarkdown.Line, in markdown: NoteMarkdown, text: NSString

@@ -8,6 +8,7 @@ struct ClipboardTests {
     static var passes = 0
 
     static func main() async throws {
+        quickLookOffers()
         pinOrder()
         unpinRejoinsAsNewest()
         pasteLeavesPinsAlone()
@@ -1034,6 +1035,20 @@ struct ClipboardTests {
             exit(1)
         }
         return match
+    }
+
+    static func quickLookOffers() {
+        let cases: [(ClipboardItem, Bool, String)] = [
+            (ClipboardItem(imagePath: "/tmp/shot.png", sourceBundleID: nil), true, "an image"),
+            (ClipboardItem(filePath: "/Users/me/report.pdf", sourceBundleID: nil), true, "a PDF"),
+            (ClipboardItem(filePath: "/Users/me/clip.mov", sourceBundleID: nil), true, "a movie"),
+            (ClipboardItem(filePath: "/Users/me/archive.zip", sourceBundleID: nil), false, "an archive"),
+            (ClipboardItem(filePath: "/Users/me/Documents", sourceBundleID: nil), false, "a folder"),
+            (ClipboardItem(text: "/Users/me/report.pdf", sourceBundleID: nil), false, "a path as text"),
+        ]
+        for (item, expected, label) in cases {
+            expect(item.offersQuickLook == expected, "Quick Look offer for \(label)")
+        }
     }
 
     static func expect(_ condition: Bool, _ label: String) {

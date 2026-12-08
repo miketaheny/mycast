@@ -256,7 +256,16 @@ final class ClipboardManager {
 }
 
 @MainActor
+final class PaletteQuickLookController {
+    var opened: [URL] = []
+    var closes = 0
+    func toggle(_ url: URL, title: String? = nil) { opened.append(url) }
+    func close() { closes += 1 }
+}
+
+@MainActor
 final class PaletteWindowController {
+    let quickLook = PaletteQuickLookController()
     var previousApp: NSRunningApplication? { nil }
     func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool { true }
 }

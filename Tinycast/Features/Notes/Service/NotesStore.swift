@@ -100,7 +100,7 @@ final class NotesStore {
     func relocate(to repository: NotesRepository) async {
         pendingRelocation = nil
         guard repository.notesDirectory != notesDirectory else { return }
-        guard await flush() else {
+        guard await flush(settlingTitle: true) else {
             pendingRelocation = repository
             return
         }
@@ -133,8 +133,9 @@ final class NotesStore {
     }
 
     /// The one place a write starts, so a debounced save and a flush can never overlap on one file.
+    /// Settling also names an unnamed note from its first line, for when the user leaves it.
     @discardableResult
-    func flush() async -> Bool {
+    func flush(settlingTitle: Bool = false) async -> Bool {
         saveDebounce?.cancel()
         saveDebounce = nil
         // Two rounds: one for a write already in flight, one for an edit that landed while it ran.
@@ -151,12 +152,20 @@ final class NotesStore {
             saveTask = task
             await task.value
         }
+        if settlingTitle, !isDirty, saveTask == nil {
+            let task = Task { [weak self] in
+                await self?.nameUnnamedNote(requiresSettledLine: false)
+                self?.saveTask = nil
+            }
+            saveTask = task
+            await task.value
+        }
         return !isDirty
     }
 
     @discardableResult
     func create(source: String = "") async -> Bool {
-        guard await flush() else { return false }
+        guard await flush(settlingTitle: true) else { return false }
         cancelSearch()
         let repository = repository
         let result = await detached {
@@ -178,7 +187,7 @@ final class NotesStore {
     func create(
         title: String, source: String, permitsApply: @MainActor () -> Bool
     ) async -> Creation? {
-        guard await flush(), permitsApply(), !Task.isCancelled else { return nil }
+        guard await flush(settlingTitle: true), permitsApply(), !Task.isCancelled else { return nil }
         let repository = repository
         let selectedID = activeID
         let revision = sourceRevision
@@ -233,7 +242,7 @@ final class NotesStore {
         permitsApply: @MainActor () -> Bool = { true }
     ) async -> Bool {
         guard id != activeID else { return true }
-        guard await flush() else { return false }
+        guard await flush(settlingTitle: true) else { return false }
         guard permitsApply() else { return false }
         cancelSearch()
         let repository = repository
@@ -486,12 +495,36 @@ final class NotesStore {
         case .success(let summaries):
             self.summaries = summaries
             isDirty = savedSource != source
+            if !isDirty { await nameUnnamedNote(requiresSettledLine: true) }
             if !isDirty, let pending = pendingRelocation {
                 Task { [weak self] in await self?.relocate(to: pending) }
             }
         case .failure(let failure):
             saveFailed = true
             publish(.save(failure))
+        }
+    }
+
+    /// Runs only as `saveTask`, so no write can reach the old filename while the file moves.
+    private func nameUnnamedNote(requiresSettledLine: Bool) async {
+        guard let id = activeID, !isDirty,
+            NoteTitle.isUnnamed(URL(fileURLWithPath: id.rawValue).deletingPathExtension().lastPathComponent),
+            let title = NoteTitle.fileName(from: source, requiresSettledLine: requiresSettledLine)
+        else { return }
+        let repository = repository
+        let result = await detached {
+            (try repository.rename(id: id, title: title), try repository.list())
+        } recover: {
+            repository.fileURL(for: id)
+        }
+        switch result {
+        case .success(let (renamed, listed)):
+            guard repository.notesDirectory == notesDirectory, activeID == id else { return }
+            summaries = listed
+            activeID = renamed
+            saveSelection(renamed)
+        case .failure(let failure):
+            publish(.operation(failure))
         }
     }
 

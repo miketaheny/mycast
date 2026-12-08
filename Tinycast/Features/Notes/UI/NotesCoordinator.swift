@@ -160,7 +160,7 @@ final class NotesCoordinator {
         windowController.hide(restoreFocus: false)
         Task { [weak self] in
             guard let self else { return }
-            _ = await store.flush()
+            _ = await store.flush(settlingTitle: true)
             guard generation == enablementGeneration, !settings.notesEnabled else { return }
             store.stop()
         }
@@ -175,7 +175,7 @@ final class NotesCoordinator {
 
     /// Quit waits on this so the 300 ms autosave debounce cannot swallow the last edit.
     func prepareForTermination() async {
-        await store.flush()
+        await store.flush(settlingTitle: true)
     }
 
     func toggle() {
@@ -235,7 +235,7 @@ final class NotesCoordinator {
         pendingPresentation = nil
         closeSwitcher(focusEditor: false)
         windowController.hide(restoreFocus: true)
-        Task { await store.flush() }
+        Task { await store.flush(settlingTitle: true) }
     }
 
     func handleEscape() {

@@ -472,6 +472,22 @@ struct NotesTests {
         check(
             "a wall of text is capped to one row",
             NoteTitle.firstLine(of: String(repeating: "a", count: 400))?.count == 120)
+        check(
+            "a file name waits for the title line to end",
+            NoteTitle.fileName(from: "Groceries", requiresSettledLine: true) == nil
+                && NoteTitle.fileName(from: "# Groceries\nmilk", requiresSettledLine: true) == "Groceries"
+                && NoteTitle.fileName(from: "Groceries", requiresSettledLine: false) == "Groceries")
+        check(
+            "a file name drops path separators and leading dots",
+            NoteTitle.fileName(from: "..Q3/Q4: plan", requiresSettledLine: false) == "Q3-Q4- plan")
+        check(
+            "a blank or claimed-looking line never names a file",
+            NoteTitle.fileName(from: "\n\n", requiresSettledLine: false) == nil
+                && NoteTitle.fileName(from: "Untitled 3", requiresSettledLine: false) == nil)
+        check(
+            "a file name fits the volume's name limit",
+            (NoteTitle.fileName(from: String(repeating: "😀", count: 100), requiresSettledLine: false)?
+                .utf8.count ?? 0) <= 200)
         check("a task title drops its box", NoteTitle.firstLine(of: "- [ ] Buy milk") == "Buy milk")
         check("a bullet title drops its marker", NoteTitle.firstLine(of: "  * errands\n") == "errands")
         check("a quote title drops its marker", NoteTitle.firstLine(of: "> quoted words") == "quoted words")
@@ -647,14 +663,19 @@ struct NotesTests {
         store.updateSource("first")
         store.updateSource("latest searchable body")
         await waitUntil { !store.isDirty }
-        let firstID = try require(store.activeID)
+        let untitledID = try require(store.activeID)
         check(
             "debounced autosave writes only the latest source",
-            try String(contentsOf: repository.fileURL(for: firstID), encoding: .utf8)
+            try String(contentsOf: repository.fileURL(for: untitledID), encoding: .utf8)
                 == "latest searchable body")
+        check("an unfinished first line leaves the note unnamed", untitledID.rawValue == "Untitled.md")
 
         let created = await store.create()
         check("store creates another note", created)
+        let firstID = NoteID(rawValue: "latest searchable body.md")
+        check(
+            "leaving an unnamed note names its file from the first line",
+            store.summaries.contains { $0.id == firstID } && store.summaries.count == 2)
         let secondID = try require(store.activeID)
         check("the new note becomes active", secondID != firstID)
         let renamedID = await store.rename(secondID, to: "Project")
@@ -722,11 +743,12 @@ struct NotesTests {
         defer { store.stop() }
 
         _ = await store.create()
-        let activeID = try require(store.activeID)
-        let activeURL = repository.fileURL(for: activeID)
         let unchecked = "- [ ] First task\n- [ ] Second task\n"
         store.updateSource("- [x] First task\n- [x] Second task\n")
         _ = await store.flush()
+        let activeID = try require(store.activeID)
+        check("a finished first line names the note on save", activeID.rawValue == "First task.md")
+        let activeURL = repository.fileURL(for: activeID)
         let epoch = store.editorEpoch
         let modifiedAt = try activeURL.resourceValues(forKeys: [.contentModificationDateKey])
             .contentModificationDate
@@ -758,8 +780,8 @@ struct NotesTests {
         try externalText.write(to: activeURL, atomically: true, encoding: .utf8)
         _ = await store.start()
         check(
-            "external text edits refresh both the source and the derived title",
-            store.source == externalText && store.activeTitle == "Updated elsewhere")
+            "external text edits refresh the source and keep the note's name",
+            store.source == externalText && store.activeTitle == "First task")
 
         try FileManager.default.removeItem(at: activeURL)
         _ = await store.start()
