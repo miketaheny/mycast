@@ -61,7 +61,22 @@ extension SettingsTab {
         case .snippets: [.searchSnippets, .createSnippet]
         case .navigation: [.switchWindows, .switchWindowsBackwards, .searchMenuItems]
         case .windowManagement:
-            [.createWindowLayout, .captureWindowLayout, .switchRoom, .createRoom]
+            [
+                .createWindowLayout, .captureWindowLayout, .switchRoom, .createRoom,
+                .switchToPreviousRoom, .tidyCurrentRoom
+            ]
+        case .tiling:
+            [
+                .switchWorkspace, .tilingOpenSwitcher, .tilingTogglePause,
+                .tilingPreviousWorkspace, .tilingNextWorkspace, .tilingPrevWorkspaceStep,
+                .tilingMoveWindowNextWorkspace, .tilingMoveWindowPrevWorkspace,
+                .tilingMoveWorkspaceNextDisplay, .tilingFocusNextWindow, .tilingFocusPreviousWindow,
+                .tilingFocusLeft, .tilingFocusDown, .tilingFocusUp, .tilingFocusRight,
+                .tilingMoveTileLeft, .tilingMoveTileDown, .tilingMoveTileUp, .tilingMoveTileRight,
+                .tilingToggleSplitAxis, .tilingShrinkTile, .tilingGrowTile, .tilingBalanceSplit,
+                .tilingToggleFullscreenLayout, .tilingToggleFloat, .tilingTogglePin,
+                .tilingMarkScratchpad, .tilingToggleScratchpad, .tilingRetile, .tilingRestoreParked
+            ]
         case .clipboard: [.clipboardHistory, .pasteSequentially]
         case .emoji: [.searchEmoji]
         case .calendar:

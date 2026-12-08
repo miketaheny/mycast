@@ -19,7 +19,6 @@ final class SiriCoordinator {
     @ObservationIgnored private var indexed: [String: IndexEntry] = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var consentRevision = 0
-    @ObservationIgnored private var clipConsentRevision = 0
     @ObservationIgnored private var consent: [Bool] = []
     @ObservationIgnored private var needsInitialPurge = true
     @ObservationIgnored private var operations: [UUID: (SiriCategory, Task<SiriActionResult, Error>)] = [:]
@@ -143,13 +142,10 @@ final class SiriCoordinator {
     func invalidate() {
         guard isStarted else { return }
         let current = SiriCategory.allCases.map(allows)
-        let clipsChanged = clipConsentRevision != settings.clipScopeRevision
-        if consent != current || clipsChanged {
-            var revoked = Set(SiriCategory.allCases.enumerated().compactMap { offset, category in
+        if consent != current {
+            let revoked = Set(SiriCategory.allCases.enumerated().compactMap { offset, category in
                 consent.indices.contains(offset) && consent[offset] && !current[offset] ? category : nil
             })
-            if clipsChanged { revoked.insert(.clips) }
-            clipConsentRevision = settings.clipScopeRevision
             consent = current
             consentRevision &+= 1
             for (category, task) in operations.values where revoked.contains(category) { task.cancel() }
@@ -244,15 +240,13 @@ final class SiriCoordinator {
         switch action {
         case .open(let kind, let id): return .open(kind: kind, id: try raw(id, kind))
         case .summarize(let kind, let id): return .summarize(kind: kind, id: try raw(id, kind))
-        case .readTranscript(let id): return .readTranscript(id: try raw(id, .recording))
-        case .generateRecap(let id): return .generateRecap(id: try raw(id, .recording))
         case .openQuicklink(let id, let arguments):
             return .openQuicklink(id: try raw(id, .quicklink), arguments: arguments)
         case .placeWindow(let id, let placement):
             return .placeWindow(applicationID: try raw(id, .application), placement: placement)
         case .runLayout(let id): return .runLayout(id: try raw(id, .windowLayout))
         case .runShortcut(let id): return .runShortcut(id: try raw(id, .appleShortcut))
-        case .createNote, .saveClip, .startRecording, .stopRecording: return action
+        case .createNote: return action
         }
     }
 }

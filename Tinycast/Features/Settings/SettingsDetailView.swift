@@ -8,6 +8,7 @@ struct SettingsDetailView: View {
         Group {
             switch navigation.tab {
             case .general: GeneralSettingsView()
+            case .iCloudSync: CloudSyncSettingsView()
             case .applications: ApplicationsSettingsView()
             case .systemSettings: SystemSettingsSettingsView()
             case .systemActions: SystemActionsSettingsView()
@@ -23,6 +24,7 @@ struct SettingsDetailView: View {
             case .snippets: SnippetsSettingsView()
             case .navigation: NavigationSettingsView()
             case .windowManagement: WindowManagementSettingsView()
+            case .tiling: TilingSettingsView()
             case .clipboard: ClipboardSettingsView()
             case .emoji: EmojiSettingsView()
             case .calendar: CalendarSettingsView()

@@ -1,6 +1,6 @@
 import Foundation
 
-enum HotKeyAction: Hashable, Sendable {
+enum HotKeyAction: Codable, Hashable, Sendable {
     /// Fixed actions with no command row of their own.
     case togglePalette
     case dictation
@@ -14,6 +14,8 @@ enum HotKeyAction: Hashable, Sendable {
     case windowLayout(id: UUID)
     case windowRoom(id: UUID)
     case customWindowSize(id: UUID)
+    case tilingSwitchWorkspace(id: TilingWorkspaceID)
+    case tilingMoveToWorkspace(id: TilingWorkspaceID)
     case quicklink(id: UUID)
     case quickAction(id: UUID)
     case appleShortcut(id: UUID)
@@ -36,6 +38,10 @@ enum HotKeyAction: Hashable, Sendable {
         case .windowRoom(let id): "hotkey.windowRoom." + id.uuidString.lowercased()
         case .customWindowSize(let id):
             "hotkey.customWindowSize." + id.uuidString.lowercased()
+        case .tilingSwitchWorkspace(let id):
+            "hotkey.tiling.switch." + id.rawValue
+        case .tilingMoveToWorkspace(let id):
+            "hotkey.tiling.move." + id.rawValue
         case .quicklink(let id): "hotkey.quicklink." + id.uuidString.lowercased()
         case .quickAction(let id): "hotkey.quickAction." + id.uuidString.lowercased()
         case .appleShortcut(let id): "hotkey.appleShortcut." + id.uuidString.lowercased()

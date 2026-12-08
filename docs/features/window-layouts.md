@@ -124,27 +124,28 @@ Opening an app does not give you a window, and AX has no window-created notifica
 `AXObserver`. So the runner polls `WindowInventory` every 200 ms up to a 10 s deadline, inside the
 gesture's own `Task`, honouring cancellation and storing nothing.
 
-This is not the polling the feature rules out; that constraint is about **steady state**. Between
-runs the feature holds no timer, no observer, no registration on any foreign process. Both
+The named-layout runner has no steady-state polling. Between runs it holds no timer, observer or
+registration on a foreign process. The separate opt-in [automatic placement](window-management.md#automatic-placement)
+service owns event observation and pauses while a named layout runs. For a one-shot runner, both
 alternatives are worse: an `AXObserver` needs a registration per app *including apps not yet
 running*, a run-loop source and teardown; and `didLaunchApplication` fires before any window exists,
 so it would still need this same wait after it. The deadline is a `ContinuousClock` instant, so a
 clock step or a sleep cannot shorten it.
 
 **The plan is never recomputed mid-run.** A display appearing during the wait is ignored until the
-next run — the honest reading of "no auto-apply on display change", and what keeps the single-snapshot
-invariant true for every frame in the pass.
+next run, preserving the single-snapshot invariant for every frame in the pass. Display changes never
+automatically run a named layout; automatic placement restores its independent learned profile.
 
 ## Capture
 
-**Create Layout from Current Windows** is `describe` applied to the desktop. It reads every window
+**Save Current Layout…** is `describe` applied to the desktop. It reads every window
 that is `AXStandardWindow`, not minimized, not natively fullscreen, reports geometry, and is
 positionable — a stricter filter than the mover's, because a Save panel must never become an entry.
 Candidates come from `AppLauncher.quitAllTargets()`'s rule, excluded **by pid** rather than by
 activation policy, since opening About flips Tinycast itself to `.regular`.
 
-Only Accessibility is needed: `AXPosition` and `AXSize` are AX attributes. Screen Recording gates
-window *titles*, which nothing here reads.
+Only Accessibility is needed: geometry and optional window identities are read through AX, without
+capturing window images or reading window-server titles.
 
 The frontmost app's focused window, when it is one of the captured windows, is marked **Bring to
 front**. Capturing from Settings marks nothing, because Tinycast itself is frontmost then.
@@ -206,7 +207,7 @@ also removes a whole failure class and any run-time dependency on `QuicklinkStor
   launcher noise, and wanting the layouts without the commands is the likelier preference. Layouts
   and their bindings ride in settings backups. A layout's row carries an alias field, dimmed with
   this switch or the row's own launcher checkbox.
-- **Two commands** — `Create Window Layout` and `Create Layout from Current Windows`, both dropped
+- **Two commands** — `Create Window Layout` and `Save Current Layout…`, both dropped
   from the launcher with the feature.
 
 ## Testing

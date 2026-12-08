@@ -66,9 +66,7 @@ extension AIProviderFactory {
         selection: AIModelSelection, request: AIRequest, settings: AISettingsStore,
         workload: AppleAIWorkload
     ) async throws -> AIModelSelection {
-        if let message = AppleAIRoutingPolicy.unavailability(for: selection, workload: workload) {
-            throw AIProviderError.unavailable(message)
-        }
+
         guard selection == .appleAutomatic else { return selection }
         try settings.validatePrivateCloudConsent()
         guard settings.isRouteEnabled(.appleAutomatic), AppleAIRoutingPolicy.accepts(request) else {
@@ -80,7 +78,7 @@ extension AIProviderFactory {
         let revision = settings.privateCloudRevision
         let bytes = AppleAIRoutingPolicy.inputBytes(request)
         var fits = false
-        if workload != .recordingNotes, bytes <= AppleAIRoutingPolicy.localByteLimit,
+        if bytes <= AppleAIRoutingPolicy.localByteLimit,
             settings.isRouteEnabled(.appleIntelligence), settings.isAppleIntelligenceAvailable(),
             #available(macOS 26.4, *)
         {

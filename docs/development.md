@@ -3,9 +3,9 @@
 The local loop: set up, build, run, regenerate. Shipping a build is [release.md](release.md);
 verifying a change is [testing.md](testing.md).
 
-## Mycast local fork
+## Pensiv local fork
 
-The local app is named **Mycast.app**. Debug uses bundle ID `com.mycast.app.dev` and Release uses
+The local app is named **Pensiv.app**. Debug uses bundle ID `com.mycast.app.dev` and Release uses
 `com.mycast.app`; both are treated as development channels, so upstream automatic updates are disabled.
 They use separate preferences, Application Support, caches, and settings-file directories from Tinycast.
 The source project and scheme retain their upstream names, and some interface text still says Tinycast.
@@ -15,15 +15,15 @@ For a local ad-hoc signed build without the upstream signing identity, run:
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
   -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
   -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- build
-open "build/DerivedData/Build/Products/Debug/Mycast.app"
+open "build/DerivedData/Build/Products/Debug/Pensiv.app"
 ```
 
 Ad-hoc signatures may require renewed macOS privacy permissions after rebuilding. See [signing.md](signing.md)
 for a stable signing identity. The upstream Tinycast URL schemes and backup format remain in place.
 
-Use the **AppleDevelopment** configuration for Mycast's provisioned local Apple Intelligence build;
+Use the **AppleDevelopment** configuration for Pensiv's provisioned local Apple Intelligence build;
 the ordinary ad-hoc Debug command above cannot grant Private Cloud Compute access. Follow
-[Mycast Apple development signing](signing.md#mycast-apple-development-signing) for the exact build,
+[Pensiv Apple development signing](signing.md#mycast-apple-development-signing) for the exact build,
 profile checks, and live verification requirements. Siri custom-tool preview development
 additionally needs Xcode 27.3 and macOS 27.3 for physical testing; the base app still supports macOS 26.
 The preview toolchain is installed at `/Applications/Xcode-27.3.app`. Select it per command with
@@ -31,6 +31,7 @@ The preview toolchain is installed at `/Applications/Xcode-27.3.app`. Select it 
 and machine-wide selection intact.
 
 ## Requirements
+
 
 - macOS 26 or later (Liquid Glass).
 - Xcode 27 — it provides the SwiftUI macro plugin and the SDK.
@@ -252,3 +253,20 @@ left out and decided by hand in `CalcCurrency.contested`. The crypto tickers are
 they have no external source of truth, so `CalcCurrency.crypto` is hand-written, and that same list is
 the set of symbols the fetch asks for. Re-run the script when a currency is added or retired; nothing
 breaks in the meantime, since an unquoted code just reports "no exchange rate".
+
+## Pensiv launcher rebrand
+
+The launcher now builds as **Pensiv.app**, using the original magical memory-basin icon and matching menu mark.
+Its existing `com.mycast.app` / `com.mycast.app.dev` identities preserve local data and
+Apple signing profiles. The Xcode project and scheme remain `Tinycast`. This is separate
+from the existing Pensiv recording app; installing over that application's `Pensiv.app`
+is not part of this rebrand. See the [branding decision](ai/decisions/2026-11-04-pensiv-brand.md).
+
+## My Launcher
+
+The current launcher product is **My Launcher.app**, using its original launcher icon. It replaces
+Pensiv Launcher and preserves `com.mycast.app` / `com.mycast.app.dev` so existing preferences and
+workspace data continue to resolve. The separate Pensiv recording application is independent.
+`Scripts/build-dmg.sh` produces a T2 Developer ID signed installer; `LAUNCHER_DMG_PATH` selects its
+output file and `LAUNCHER_DERIVED_DATA` selects the build cache. A supplied `NOTARY_PROFILE` notarizes
+and staples the installer. Earlier Mycast/Pensiv names in dated records are historical.

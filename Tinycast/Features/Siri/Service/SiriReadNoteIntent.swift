@@ -5,7 +5,7 @@ import AppIntents
 @AppIntent(.tool)
 #endif
 struct SiriReadNoteIntent: AppIntent {
-    static let title: LocalizedStringResource = "Read Note in Mycast"
+    static let title: LocalizedStringResource = "Read Note in My Launcher"
     static let description = IntentDescription("Return a shared note’s current text for explicitly requested use in another app.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background

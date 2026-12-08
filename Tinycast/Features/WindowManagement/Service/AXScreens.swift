@@ -52,7 +52,12 @@ enum AXScreens {
 
     /// Lowercased, so a stored identity and a live one can never miss each other on case.
     static func uuid(of screen: NSScreen) -> String? {
-        guard let id = displayID(screen),
+        guard let id = displayID(screen) else { return nil }
+        return uuid(of: id)
+    }
+
+    static func uuid(of id: CGDirectDisplayID) -> String? {
+        guard id != kCGNullDirectDisplay,
             let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
             let string = CFUUIDCreateString(nil, uuid) as String?
         else { return nil }

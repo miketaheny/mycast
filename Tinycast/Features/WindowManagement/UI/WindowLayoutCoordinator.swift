@@ -58,8 +58,16 @@ final class WindowLayoutCoordinator {
         let gap = CGFloat(settings.windowGap)
         run?.cancel()
         let operationID = UUID()
+        let placement = core.windowPlacementCoordinator
+        let tiling = core.tilingCoordinator
+        let hold = placement.beginArrangement()
+        let tilingHold = tiling.beginExternalArrangement()
         activeRunID = operationID
         run = Task { [weak self] in
+            defer {
+                placement.endArrangement(hold)
+                tiling.endExternalArrangement(tilingHold)
+            }
             let outcome = await WindowLayoutRunner.run(layout, gap: gap) {
                 self?.activeRunID == operationID && self?.settings.windowManagementEnabled == true
             }
@@ -76,9 +84,17 @@ final class WindowLayoutCoordinator {
         guard let layout = store.layout(id: id) else { throw SiriFailure.staleReference }
         guard activeRunID == nil else { throw SiriFailure.busy }
         guard Permissions.isAccessibilityTrusted() else {
-            throw SiriFailure.operation(String(localized: "Enable Mycast Accessibility access before arranging windows."))
+            throw SiriFailure.operation(String(localized: "Enable My Launcher Accessibility access before arranging windows."))
         }
         let operationID = UUID()
+        let placement = core.windowPlacementCoordinator
+        let tiling = core.tilingCoordinator
+        let hold = placement.beginArrangement()
+        let tilingHold = tiling.beginExternalArrangement()
+        defer {
+            placement.endArrangement(hold)
+            tiling.endExternalArrangement(tilingHold)
+        }
         activeRunID = operationID
         defer { if activeRunID == operationID { activeRunID = nil } }
         let outcome = await WindowLayoutRunner.run(layout, gap: CGFloat(settings.windowGap)) {
@@ -164,7 +180,7 @@ final class WindowLayoutCoordinator {
     private func report(_ outcome: WindowLayoutRunner.Outcome, for layout: WindowLayout) async {
         if outcome.isBlockedOnPermission {
             let openSettings = await core.reportFailure(
-                title: String(localized: "Tinycast Needs Accessibility Access"),
+                title: String(localized: "My Launcher Needs Accessibility Access"),
                 message: String(localized: "Arranging windows uses the same permission as pasting."),
                 symbol: layout.symbol, recovery: String(localized: "Open Settings"))
             if openSettings { Permissions.openAccessibilitySettings() }

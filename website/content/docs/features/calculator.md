@@ -3,6 +3,22 @@ title: Calculator
 description: Math, units, live currency and crypto rates, dates and time zones, answered as you type.
 ---
 
+## More natural-language calculations
+
+The calculator also supports rounding, shared amounts, statistics, finance calculations and richer
+date/time phrases. Examples include:
+
+| Query | Purpose |
+| --- | --- |
+| `split 120 between 4` | Divide an amount among people |
+| `round 47 to nearest 5` | Round to a chosen increment |
+| `median of 2, 5, 9` | Summarize a list of numbers |
+| `20 after 5 years at 5% every year` | Calculate compound growth |
+| `tomorrow 3pm pst in tokyo` | Combine a date, clock time and destination zone |
+
+Existing arithmetic, units and currency conversions continue to work. Exchange rates use this
+fork's existing rate sources and cache; calculator parsing does not fetch data.
+
 Type a calculation into the launcher and the answer appears on a card above the results. There's no
 separate calculator mode; Tinycast works out the answer as you type.
 

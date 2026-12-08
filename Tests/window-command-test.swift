@@ -86,6 +86,34 @@ struct WindowCommandTests {
         return landed
     }
 
+    /// Runs each step in order like `WindowMover`, with Keep aspect ratio as that step sets it.
+    static func sequence(
+        _ steps: [(WindowCommand.ID, keepsProportions: Bool)], from window: CGRect,
+        on list: [WindowPlacementEngine.Screen]
+    ) -> [CGRect] {
+        let clock = Date(timeIntervalSince1970: 1_000_000)
+        var memory = WindowActionMemory<Int>()
+        var current = window
+        var landed: [CGRect] = []
+        for (command, keepsProportions) in steps {
+            let host = WindowPlacementEngine.screen(containing: current, in: list)!
+            let decision = memory.decide(
+                key: 1, command: command, currentFrame: current, currentScreenID: host.id,
+                cycleLength: 1, now: clock)
+            let placement = WindowPlacementEngine.placement(
+                for: WindowPlacementEngine.Input(
+                    command: command, windowFrame: current, screens: list,
+                    lastTileCommand: decision.lastTileCommand,
+                    keepsProportions: keepsProportions))!
+            memory.commit(
+                key: 1, command: command, tile: placement.tile, decision: decision,
+                appliedFrame: placement.frame, screenID: placement.screenID, now: clock)
+            current = placement.frame
+            landed.append(placement.frame)
+        }
+        return landed
+    }
+
     static func length(
         _ command: WindowCommand.ID, _ cycle: WindowCycle,
         _ list: [WindowPlacementEngine.Screen] = [mainScreen]
@@ -99,11 +127,13 @@ struct WindowCommandTests {
         testConventionLock()
         testTiling()
         testNonDivisible()
+        testPortrait()
         testOffOriginScreens()
         testGaps()
         testSizing()
         testLargerSmaller()
         testNudges()
+        testEdges()
         testDisplays()
         testDisplayCycle()
         testRestore()
@@ -139,7 +169,7 @@ struct WindowCommandTests {
 
     static func testCatalog() {
         let commands = WindowCommandCatalog.all
-        expect(commands.count == 35, "catalog contains all 35 agreed commands")
+        expect(commands.count == 39, "catalog contains all 39 agreed commands")
         expect(commands.map(\.id) == WindowCommand.ID.allCases, "catalog covers every ID once")
         expect(
             Set(commands.map { $0.name.lowercased() }).count == commands.count, "names are unique")
@@ -170,8 +200,11 @@ struct WindowCommandTests {
             "only the five halves cycle on repeat")
         let moveOnly = Set(commands.filter { !$0.resizes }.map(\.id))
         expect(
-            moveOnly == [.moveLeft, .moveRight, .moveUp, .moveDown],
-            "only the four nudges leave the size alone")
+            moveOnly == [
+                .moveLeft, .moveRight, .moveUp, .moveDown,
+                .moveToLeftEdge, .moveToRightEdge, .moveToTopEdge, .moveToBottomEdge
+            ],
+            "only the nudges and edge moves leave the size alone")
         expect(
             Set(commands.filter { $0.kind == .fullscreen }.map(\.id)) == [.toggleFullscreen],
             "only Toggle Fullscreen is a fullscreen command")
@@ -202,7 +235,7 @@ struct WindowCommandTests {
         expect(grouped.first { $0.group == .fourths }?.commands.count == 2, "two fourths")
         expect(grouped.first { $0.group == .thirds }?.commands.count == 5, "five thirds")
         expect(grouped.first { $0.group == .sizing }?.commands.count == 11, "eleven sizing commands")
-        expect(grouped.first { $0.group == .moving }?.commands.count == 6, "six moving commands")
+        expect(grouped.first { $0.group == .moving }?.commands.count == 10, "ten moving commands")
         expect(grouped.first { $0.group == .spaces }?.commands.count == 2, "two space commands")
 
         expect(
@@ -398,6 +431,81 @@ struct WindowCommandTests {
                 firstFourths.union(lastFourths) == screen.visibleFrame,
                 "\(width): the two three-fourths still cover the screen")
         }
+    }
+
+    // MARK: - Portrait displays
+
+    static func testPortrait() {
+        let portrait = WindowPlacementEngine.Screen(
+            id: 8, frame: CGRect(x: 0, y: 0, width: 900, height: 1440),
+            visibleFrame: CGRect(x: 0, y: 0, width: 900, height: 1440))
+        let stacked: [(WindowCommand.ID, CGRect)] = [
+            (.firstThird, CGRect(x: 0, y: 0, width: 900, height: 480)),
+            (.centerThird, CGRect(x: 0, y: 480, width: 900, height: 480)),
+            (.lastThird, CGRect(x: 0, y: 960, width: 900, height: 480)),
+            (.firstTwoThirds, CGRect(x: 0, y: 0, width: 900, height: 960)),
+            (.lastTwoThirds, CGRect(x: 0, y: 480, width: 900, height: 960)),
+            (.centerTwoThirds, CGRect(x: 0, y: 240, width: 900, height: 960)),
+            (.centerHalf, CGRect(x: 0, y: 360, width: 900, height: 720)),
+            (.firstThreeFourths, CGRect(x: 0, y: 0, width: 900, height: 1080)),
+            (.lastThreeFourths, CGRect(x: 0, y: 360, width: 900, height: 1080))
+        ]
+        for (command, expected) in stacked {
+            expectRect(
+                frame(command, on: portrait)!, expected,
+                "\(command.rawValue) runs top to bottom on a portrait display")
+        }
+        expect(
+            placement(.lastThird, on: portrait)!.anchor
+                == WindowPlacementEngine.Anchor(horizontal: .min, vertical: .max),
+            "a portrait last third pins its bottom edge")
+        expect(
+            frame(.firstThird, on: portrait, gap: 10)!.maxY + 10
+                == frame(.centerThird, on: portrait, gap: 10)!.minY,
+            "portrait thirds leave exactly the gap between rows")
+
+        expectRect(
+            frame(.leftHalf, on: portrait)!, CGRect(x: 0, y: 0, width: 450, height: 1440),
+            "a side-named command keeps its side on a portrait display")
+        expectRect(
+            frame(.centerHalf, on: portrait, step: 1, cycle: .sizes)!,
+            frame(.centerThird, on: portrait)!,
+            "Center Half still cycles onto Center Third on a portrait display")
+        expectRect(
+            frame(.centerHalf, on: portrait, step: 2, cycle: .sizes)!,
+            frame(.centerTwoThirds, on: portrait)!,
+            "Center Half still cycles onto Center Two Thirds on a portrait display")
+
+        let square = WindowPlacementEngine.Screen(
+            id: 9, frame: CGRect(x: 0, y: 0, width: 1200, height: 1200),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1200, height: 1200))
+        expectRect(
+            frame(.firstThird, on: square)!, CGRect(x: 0, y: 0, width: 400, height: 1200),
+            "a square display keeps the side-by-side thirds")
+
+        let sideDock = WindowPlacementEngine.Screen(
+            id: 10, frame: CGRect(x: 0, y: 0, width: 1240, height: 1200),
+            visibleFrame: CGRect(x: 80, y: 25, width: 1160, height: 1175))
+        expect(
+            frame(.firstThird, on: sideDock)!.height == 1175,
+            "a side Dock leaves a landscape display's thirds side by side")
+        let bottomDock = WindowPlacementEngine.Screen(
+            id: 11, frame: CGRect(x: 0, y: 0, width: 1200, height: 1240),
+            visibleFrame: CGRect(x: 0, y: 25, width: 1200, height: 1145))
+        expect(
+            frame(.firstThird, on: bottomDock)!.width == 1200,
+            "a bottom Dock leaves a portrait display's thirds stacked")
+
+        let rotated = WindowPlacementEngine.Screen(
+            id: 2, frame: CGRect(x: 1440, y: 0, width: 900, height: 1440),
+            visibleFrame: CGRect(x: 1440, y: 0, width: 900, height: 1440))
+        let trip = sequence(
+            [(.firstThird, true), (.nextDisplay, true), (.previousDisplay, true)],
+            from: CGRect(x: 100, y: 100, width: 600, height: 400), on: screens(mainScreen, rotated))
+        expectRect(
+            trip[1], CGRect(x: 1440, y: 0, width: 900, height: 480),
+            "a remembered third follows the destination's orientation")
+        expectRect(trip[2], trip[0], "a third keeps its shape across a round trip")
     }
 
     // MARK: - Off-origin displays
@@ -660,6 +768,64 @@ struct WindowCommandTests {
         expect(pinned.size == overWide.size, "an oversized nudge never resizes")
     }
 
+    // MARK: - Edges
+
+    static func testEdges() {
+        let start = CGRect(x: 300, y: 300, width: 600, height: 400)
+        expectRect(
+            frame(.moveToLeftEdge, window: start)!, CGRect(x: 0, y: 300, width: 600, height: 400),
+            "move to left edge keeps the size and the vertical position")
+        expectRect(
+            frame(.moveToRightEdge, window: start)!, CGRect(x: 840, y: 300, width: 600, height: 400),
+            "move to right edge keeps the size and the vertical position")
+        expectRect(
+            frame(.moveToTopEdge, window: start)!, CGRect(x: 300, y: 0, width: 600, height: 400),
+            "move to top edge keeps the size and the horizontal position")
+        expectRect(
+            frame(.moveToBottomEdge, window: start)!, CGRect(x: 300, y: 500, width: 600, height: 400),
+            "move to bottom edge keeps the size and the horizontal position")
+
+        expectRect(
+            frame(.moveToLeftEdge, window: start, gap: 12)!,
+            CGRect(x: 12, y: 300, width: 600, height: 400), "the left edge honours the gap")
+        expectRect(
+            frame(.moveToRightEdge, window: start, gap: 12)!,
+            CGRect(x: 828, y: 300, width: 600, height: 400), "the right edge honours the gap")
+        expectRect(
+            frame(.moveToTopEdge, window: start, gap: 12)!,
+            CGRect(x: 300, y: 12, width: 600, height: 400), "the top edge honours the gap")
+        expectRect(
+            frame(.moveToBottomEdge, window: start, gap: 12)!,
+            CGRect(x: 300, y: 488, width: 600, height: 400), "the bottom edge honours the gap")
+
+        let above = CGRect(x: 300, y: -500, width: 600, height: 400)
+        expectRect(
+            frame(.moveToLeftEdge, window: above)!, CGRect(x: 0, y: 0, width: 600, height: 400),
+            "a window above the display comes back onto it")
+
+        let overWide = CGRect(x: 100, y: 100, width: 2000, height: 400)
+        expectRect(
+            frame(.moveToRightEdge, window: overWide)!,
+            CGRect(x: 0, y: 100, width: 2000, height: 400),
+            "an oversized window pins its leading edge rather than leaving the display")
+        expect(frame(.moveToRightEdge, window: .zero) == nil, "a window with no area stays put")
+
+        let right = WindowPlacementEngine.Screen(
+            id: 2, frame: CGRect(x: 1440, y: 0, width: 2560, height: 1440),
+            visibleFrame: CGRect(x: 1440, y: 0, width: 2560, height: 1440))
+        let onRight = CGRect(x: 2000, y: 300, width: 600, height: 400)
+        let both = screens(mainScreen, right)
+        let leftEdge = placement(.moveToLeftEdge, window: onRight, allScreens: both)!
+        expect(leftEdge.screenID == right.id, "an edge move stays on the window's display")
+        expectRect(
+            leftEdge.frame, CGRect(x: 1440, y: 300, width: 600, height: 400),
+            "the left edge is the host display's, not the desktop's")
+        expectRect(
+            frame(.moveToRightEdge, window: onRight, allScreens: both)!,
+            CGRect(x: 3400, y: 300, width: 600, height: 400),
+            "the right edge is the host display's")
+    }
+
     // MARK: - Displays
 
     static func testDisplays() {
@@ -707,6 +873,68 @@ struct WindowCommandTests {
                 allScreens: both)!,
             frame(.firstThird, on: right)!,
             "a remembered third is re-derived exactly on the destination")
+        let keptPoints = sequence(
+            [(.leftHalf, true), (.nextDisplay, false), (.nextDisplay, true)],
+            from: CGRect(x: 100, y: 100, width: 600, height: 400), on: both)
+        expectRect(
+            keptPoints[2], CGRect(x: 0, y: 0, width: 405, height: 563),
+            "a move that kept points leaves no tile for the next move to re-derive")
+
+        let maximizedOnLeft = frame(.maximize, on: left, gap: 16)!
+        let maximizedOnRight = frame(
+            .nextDisplay, window: maximizedOnLeft, gap: 16, allScreens: both)!
+        expectRect(
+            maximizedOnRight, frame(.maximize, on: right, gap: 16)!,
+            "a maximized window fills the destination's canvas with the same gap")
+        expectRect(
+            frame(.previousDisplay, window: maximizedOnRight, gap: 16, allScreens: both)!,
+            maximizedOnLeft, "a maximized window round-trips with the gap intact")
+
+        let quarterOfCanvas = CGRect(x: 368, y: 233, width: 704, height: 434)
+        let scaledOnRight = frame(
+            .nextDisplay, window: quarterOfCanvas, gap: 16, allScreens: both)!
+        expectRect(
+            scaledOnRight, CGRect(x: 2088, y: 368, width: 1264, height: 704),
+            "a partial window keeps its proportions of the canvas")
+        expectRect(
+            frame(.previousDisplay, window: scaledOnRight, gap: 16, allScreens: both)!,
+            quarterOfCanvas, "a partial window round-trips without growing")
+
+        func moved(
+            _ command: WindowCommand.ID, _ window: CGRect, wraps: Bool = true,
+            keepsProportions: Bool = true, lastTile: WindowCommand.ID? = nil
+        ) -> CGRect? {
+            WindowPlacementEngine.placement(
+                for: WindowPlacementEngine.Input(
+                    command: command, windowFrame: window, screens: both, gap: 16,
+                    lastTileCommand: lastTile, wrapsDisplays: wraps,
+                    keepsProportions: keepsProportions))?.frame
+        }
+        expect(
+            moved(.nextDisplay, scaledOnRight, wraps: false) == nil,
+            "without wrapping, Next Display on the last display does nothing")
+        expect(
+            moved(.previousDisplay, quarterOfCanvas, wraps: false) == nil,
+            "without wrapping, Previous Display on the first display does nothing")
+        expectRect(
+            moved(.nextDisplay, quarterOfCanvas, wraps: false)!, scaledOnRight,
+            "without wrapping, a move between displays still happens")
+
+        expectRect(
+            moved(.nextDisplay, quarterOfCanvas, keepsProportions: false)!,
+            CGRect(x: 1808, y: 233, width: 704, height: 434),
+            "without proportions, a window keeps its size and its offset from the canvas")
+        expectRect(
+            moved(
+                .previousDisplay, CGRect(x: 1456, y: 16, width: 2000, height: 1200),
+                keepsProportions: false)!,
+            CGRect(x: 0, y: 0, width: 1440, height: 900),
+            "without proportions, a window too big for the destination is capped to it")
+        let leftHalfWithGap = frame(.leftHalf, on: left, gap: 16)!
+        expect(
+            moved(.nextDisplay, leftHalfWithGap, keepsProportions: false, lastTile: .leftHalf)?.size
+                == leftHalfWithGap.size,
+            "without proportions, a remembered tile keeps its size too")
 
         expect(
             WindowPlacementEngine.screen(
@@ -870,6 +1098,70 @@ struct WindowCommandTests {
 
     // MARK: - Action memory
 
+    static func testFullScreenRestore(clock: Date, original: CGRect, half: CGRect) {
+        let fullScreen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+
+        var left = WindowActionMemory<Int>()
+        let leaving = left.decide(
+            key: 1, command: .leftHalf, currentFrame: fullScreen, currentScreenID: 1,
+            cycleLength: 3, now: clock, isFullScreen: true)
+        expect(leaving.step == 0, "a press on a fullscreen window starts its cycle at ½")
+        expect(leaving.restoresFullScreen, "a chain that starts fullscreen restores to fullscreen")
+        left.commit(
+            key: 1, command: .leftHalf, decision: leaving, appliedFrame: half, screenID: 1,
+            now: clock)
+        let back = left.decide(
+            key: 1, command: .restore, currentFrame: half, currentScreenID: 1, cycleLength: 1,
+            now: clock)
+        expect(
+            back.canRestore && back.restoresFullScreen,
+            "Restore after leaving fullscreen goes back into fullscreen")
+        left.commit(
+            key: 1, command: .restore, decision: back, appliedFrame: half, screenID: 1, now: clock,
+            appliedFullScreen: true)
+        let again = left.decide(
+            key: 1, command: .restore, currentFrame: fullScreen, currentScreenID: 1,
+            cycleLength: 1, now: clock, isFullScreen: true)
+        expect(
+            again.canRestore && again.restoresFullScreen,
+            "a window Restore fullscreened is still the same chain")
+
+        var moved = WindowActionMemory<Int>()
+        let move = moved.decide(
+            key: 1, command: .nextDisplay, currentFrame: fullScreen, currentScreenID: 1,
+            cycleLength: 1, now: clock, isFullScreen: true)
+        moved.commit(
+            key: 1, command: .nextDisplay, decision: move, appliedFrame: original, screenID: 2,
+            now: clock, appliedFullScreen: true)
+        let afterMove = moved.decide(
+            key: 1, command: .restore, currentFrame: CGRect(x: 1440, y: 0, width: 2560, height: 1440),
+            currentScreenID: 2, cycleLength: 1, now: clock, isFullScreen: true)
+        expect(
+            afterMove.canRestore && afterMove.restoresFullScreen,
+            "after a fullscreen display move, Restore's target is the fullscreen it is already in")
+        let exitedByHand = moved.decide(
+            key: 1, command: .restore, currentFrame: original, currentScreenID: 2, cycleLength: 1,
+            now: clock)
+        expect(
+            exitedByHand.restoresFullScreen,
+            "leaving our fullscreen for the frame we placed keeps the chain")
+
+        var outside = WindowActionMemory<Int>()
+        let seed = outside.decide(
+            key: 1, command: .leftHalf, currentFrame: original, currentScreenID: 1, cycleLength: 1,
+            now: clock)
+        expect(!seed.restoresFullScreen, "a windowed chain restores to a frame")
+        outside.commit(
+            key: 1, command: .leftHalf, decision: seed, appliedFrame: half, screenID: 1, now: clock)
+        let external = outside.decide(
+            key: 1, command: .restore, currentFrame: fullScreen, currentScreenID: 1,
+            cycleLength: 1, now: clock, isFullScreen: true)
+        expect(
+            external.restoresFullScreen && external.lastTileCommand == nil,
+            "fullscreen entered outside Tinycast starts a new chain there")
+        expectRect(external.restoreFrame, fullScreen, "and refreshes the restore point")
+    }
+
     static func testMemory() {
         let clock = Date(timeIntervalSince1970: 1_000_000)
         let half = CGRect(x: 0, y: 0, width: 720, height: 900)
@@ -937,7 +1229,8 @@ struct WindowCommandTests {
             key: 1, command: .leftHalf, currentFrame: original, currentScreenID: 1,
             cycleLength: 3, now: clock)
         dragged.commit(
-            key: 1, command: .leftHalf, decision: seed, appliedFrame: half, screenID: 1, now: clock)
+            key: 1, command: .leftHalf, tile: .leftHalf, decision: seed, appliedFrame: half,
+            screenID: 1, now: clock)
         let movedByUser = CGRect(x: 400, y: 400, width: 500, height: 300)
         decision = dragged.decide(
             key: 1, command: .leftHalf, currentFrame: movedByUser, currentScreenID: 1,
@@ -1039,13 +1332,22 @@ struct WindowCommandTests {
             frame(.restore, restore: second.restoreFrame)!, original, "a second restore is idempotent")
 
         // Fullscreen breaks the cycle chain but keeps the restore point.
-        run.forgetCycle(key: 1)
+        run.forgetCycle(key: 1, isFullScreen: true)
         expect(run.record(for: 1)?.step == 0, "forgetCycle resets the step")
         expect(
             run.record(for: 1)?.originScreenID == run.record(for: 1)?.screenID,
             "forgetCycle restarts the chain on the window's current display")
         expectRect(
             run.record(for: 1)!.restoreFrame, original, "forgetCycle keeps the restore point")
+        let toggledIn = run.decide(
+            key: 1, command: .restore, currentFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            currentScreenID: 1, cycleLength: 1, now: clock, isFullScreen: true)
+        expect(
+            toggledIn.canRestore && !toggledIn.restoresFullScreen,
+            "a window our toggle fullscreened still restores to its original frame")
+        expectRect(toggledIn.restoreFrame, original, "the toggle leaves the restore point alone")
+
+        testFullScreenRestore(clock: clock, original: original, half: half)
 
         // Bounded growth, most-recently-used retained.
         var bounded = WindowActionMemory<Int>(capacity: 64)

@@ -1,5 +1,7 @@
 # Mycast recorded-notes Siri AI 27.3 plan
 
+Status: Retired by the user’s November 4, 2026 request to remove launcher capture integrations. This document is historical.
+
 Date: 2026-11-04. Status: adapted development plan; existing implementation is partial and
 source-inspected. This update changes documentation only. Preview discovery, live recording,
 real-model quality and physical Siri acceptance are not established by this plan.

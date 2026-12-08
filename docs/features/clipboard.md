@@ -2,6 +2,9 @@
 
 ## Invariants
 
+- Image captures carry a generation through conversion and blob writing. Clear All or close retires
+  it; a late completion cannot restore a cleared row, and its orphaned blob is removed.
+
 - **`clipboardEnabled` ships on — the only feature switch that does.** Absence of the key therefore
   has to outrank a stored `false` in `AppSettings.init`, and off means fully off: the poller stops,
   the SQLite file closes, the launcher commands and their shortcuts go, and Tab skips the screen.
@@ -62,6 +65,12 @@ text-first poller records `IMG_1234.png` as prose. The read sits after the `inte
 sensitive-type guards, which stay unconditional — a secret must never be recorded whatever shape it
 arrives in. A bare screenshot carries no file URL and still falls through to the `.png`/`.tiff`
 branch untouched.
+
+**Rich text is the last resort.** A copy with no file URL, plain text or image, such as a web page's
+HTML-only Clipboard API write, is converted through `NSAttributedString`, RTF before HTML, and
+recorded as a plain text entry. It sits after the image branch because a browser's image copy
+carries an `<img>` fragment beside the pixels. The HTML importer runs WebKit on the main actor, so
+fragments over 256 KB are skipped to bound the stall.
 
 `ClipboardManager.fileURLs(on:volatileRoots:)` takes both the pasteboard and the roots as
 parameters, so `pasteboard-test` can drive an `NSPasteboard.withUniqueName()` and its own scratch
@@ -465,6 +474,15 @@ its maximum is a token.
 blob, a file already gone at export time is counted missing, and a restore drops a row whose path
 does not exist on this Mac — the same thing the Raycast import already does for an image path.
 Carrying file bytes would make a backup unbounded and defeat the point of referencing in place.
+
+## Quick Look
+
+⌘Y, or its ⌘K row, opens an image or a referenced file in the system's Quick Look panel.
+`ClipboardItem.offersQuickLook` is the one eligibility answer, from the path's extension through the same
+`QuickLookPolicy` as File Search. A text entry has no file, so it never offers it. The panel and its
+keyboard rules are [File Search's](file-search.md#quick-look). A captured image is titled **Image**,
+because its blob is named by UUID. A vanished file or image raises the HUD every action on that row uses,
+and deleting an entry closes the panel.
 
 ## Dragging out
 

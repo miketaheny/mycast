@@ -33,13 +33,13 @@ final class MenuSearchCoordinator {
         if palette.mode == .menuSearch { palette.prepare(mode: .launcher) }
     }
 
-    func show() {
+    func show(query: String = "") {
         guard settings.navigationEnabled else { return }
         guard Permissions.ensureAccessibility() else {
             Task { await self.reportPermissionFailure() }
             return
         }
-        paletteCoordinator.togglePalette(mode: .menuSearch)
+        paletteCoordinator.togglePalette(mode: .menuSearch, seeding: query.isEmpty ? nil : query)
     }
 
     /// Every open walks anew, a restore included: hiding dropped the last snapshot.
@@ -104,7 +104,7 @@ final class MenuSearchCoordinator {
 
     private func reportPermissionFailure() async {
         let openSettings = await core.reportFailure(
-            title: String(localized: "Tinycast Needs Accessibility Access"),
+            title: String(localized: "My Launcher Needs Accessibility Access"),
             message: String(localized: "Searching menus reads the front app's menu bar."),
             symbol: "menubar.rectangle", recovery: String(localized: "Open Settings"))
         if openSettings { Permissions.openAccessibilitySettings() }

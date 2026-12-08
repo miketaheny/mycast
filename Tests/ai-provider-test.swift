@@ -48,6 +48,68 @@ struct AIProviderTests {
             "the preamble stays within its per-turn budget")
     }
 
+    static func presetInstructionsReplaceTheUserPrompt() {
+        let cloud = AIModelSelection.codex(model: "gpt-5", effort: nil)
+        expect(
+            AIInstructions.compose(
+                presetInstructions: " Review for SEO. ", preambleEnabled: true, offersChoices: false,
+                model: cloud)
+                == AIPreamble.text + "\n\nReview for SEO.",
+            "a preset's text follows the preamble in place of the user prompt")
+        expect(
+            AIInstructions.compose(
+                presetInstructions: "Review for SEO.", preambleEnabled: false, offersChoices: true,
+                model: cloud)
+                == "Review for SEO.",
+            "with the system prompt off, the preset's text still rides, alone")
+        expect(
+            AIInstructions.compose(
+                presetInstructions: "Review for SEO.", preambleEnabled: true, offersChoices: true,
+                model: .appleIntelligence)
+                == nil,
+            "the on-device model gets no preset")
+        for model in [AIModelSelection.appleAutomatic, .privateCloudCompute] {
+            expect(
+                AIInstructions.compose(
+                    presetInstructions: "Review for SEO.", preambleEnabled: true, offersChoices: true,
+                    model: model) == nil,
+                "Apple Automatic and PCC never receive preset instructions")
+        }
+    }
+
+    static func presetsPersistAndNeverOverwriteAnUnreadableFile() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tinycast-presets-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ChatPresetStore(directory: directory)
+        expect(
+            (try? store.add(ChatPreset(name: " ", instructions: "Review.", createdAt: .distantPast))) == nil,
+            "a blank name is refused")
+        expect(
+            (try? store.add(ChatPreset(name: "SEO", instructions: " \n", createdAt: .distantPast))) == nil,
+            "blank instructions are refused")
+        let saved = try? store.add(
+            ChatPreset(name: "  SEO  ", iconSymbol: " ", instructions: " Review. ", createdAt: .distantPast))
+        expect(
+            saved?.name == "SEO" && saved?.iconSymbol == nil && saved?.instructions == "Review.",
+            "a saved preset is trimmed")
+        let reopened = ChatPresetStore(directory: directory)
+        reopened.load()
+        expect(reopened.presets == store.presets, "presets survive a relaunch")
+        if let saved { _ = try? store.remove(id: saved.id) }
+        let afterDelete = ChatPresetStore(directory: directory)
+        afterDelete.load()
+        expect(afterDelete.presets.isEmpty, "a deleted preset stays deleted")
+
+        try? Data("not json".utf8).write(to: directory.appendingPathComponent("chat-presets.json"))
+        let unreadable = ChatPresetStore(directory: directory)
+        unreadable.load()
+        expect(
+            !unreadable.isAvailable
+                && (try? unreadable.add(ChatPreset(name: "SEO", instructions: "Review.", createdAt: .distantPast))) == nil,
+            "an unreadable file is reported, never written over")
+    }
+
     /// A wrong document shape must fail here rather than mid-conversation.
     static func requestBodiesCarryDocuments() {
         let pdf = AIDocument(
@@ -82,7 +144,7 @@ struct AIProviderTests {
         let openAI = AIRequestBody.make(
             turn,
             configuration: AIHTTPConfiguration(
-                provider: .openAI, baseURL: URL(string: "https://api.openai.com/v1")!,
+                provider: .openAICompatible, baseURL: URL(string: "https://api.openai.com/v1")!,
                 model: "gpt"))
         let parts =
             (openAI["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]] ?? []
@@ -101,7 +163,7 @@ struct AIProviderTests {
         let documentOnly = AIRequestBody.make(
             AIRequest(messages: [AIMessage(role: .user, text: "", documents: [pdf])]),
             configuration: AIHTTPConfiguration(
-                provider: .openAI, baseURL: URL(string: "https://api.openai.com/v1")!,
+                provider: .openAICompatible, baseURL: URL(string: "https://api.openai.com/v1")!,
                 model: "gpt"))
         expect(
             ((documentOnly["messages"] as? [[String: Any]])?.first?["content"]
@@ -111,6 +173,8 @@ struct AIProviderTests {
 
     static func main() {
         instructionsFollowTheSetting()
+        presetInstructionsReplaceTheUserPrompt()
+        presetsPersistAndNeverOverwriteAnUnreadableFile()
         providerPresetsResolveEndpoints()
         modelCatalogBuildsProviderRequests()
         requestHeadersAreValidated()
@@ -144,6 +208,8 @@ struct AIProviderTests {
         toolArgumentsSurviveArrivingInFragments()
         geminiThoughtSignaturesRoundTrip()
         toolCapabilitiesFollowTheRoute()
+        webSearchStaysOnTheVendorsOwnEndpoint()
+        anthropicSearchesAndCitationsDecode()
         codexLaunchNamesServersAndKeepsSecretsOffArgv()
         codexLaunchHandsAServerItsOwnVariableNames()
         codexVariablesNeverCollide()
@@ -151,7 +217,8 @@ struct AIProviderTests {
         codexElicitationsAreOnlyToolCalls()
         claudeControlFramesAnswerOneTool()
         aGatewayOffersNoneAsItsReasoningEffort()
-        declaredLevelsNeverReachAVendorOrOutliveTheirDeclaration()
+        declaredLevelsNeverOutliveTheirDestination()
+        vendorsTakeTheirOwnDeclaredLevels()
 
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
@@ -262,6 +329,76 @@ struct AIProviderTests {
     }
 
     /// Only a route that can actually run one is ever offered a tool.
+    static func webSearchStaysOnTheVendorsOwnEndpoint() {
+        let routes: [(AIProviderKind, String?, Bool)] = [
+            (.openAI, nil, true),
+            (.anthropic, nil, true),
+            (.openRouter, nil, true),
+            (.openAI, "https://gateway.example/v1", false),
+            (.anthropic, "https://gateway.example/anthropic", false),
+            (.gemini, nil, false),
+            (.openAICompatible, nil, false)
+        ]
+        for (provider, baseURL, searches) in routes {
+            let connection = AIConnection(provider: provider, baseURL: baseURL, models: ["m"])
+            expect(
+                connection.capabilities(for: "m").webSearch == searches,
+                "\(provider) at \(connection.baseURL) offers web search: \(searches)")
+        }
+
+        let anthropic = AIHTTPConfiguration(
+            provider: .anthropic, baseURL: URL(string: AIProviderKind.anthropic.defaultBaseURL)!,
+            model: "claude")
+        let tool = AITool(name: "files__read", description: "Read", parameters: .object([:]), origin: "Files")
+        let body = AIRequestBody.make(
+            AIRequest(messages: [AIMessage(role: .user, text: "news")], webSearch: true, tools: [tool]),
+            configuration: anthropic)
+        let tools = body["tools"] as? [[String: Any]] ?? []
+        expect(
+            tools.map { $0["name"] as? String } == [tool.name, "web_search"]
+                && tools.last?["type"] as? String == "web_search_20250305",
+            "Anthropic's search rides beside the client tools as its server tool")
+        let quiet = AIRequestBody.make(
+            AIRequest(messages: [AIMessage(role: .user, text: "news")]), configuration: anthropic)
+        expect(quiet["tools"] == nil, "search off adds no tool")
+    }
+
+    static func anthropicSearchesAndCitationsDecode() {
+        let cite = #"{"type":"citations_delta","citation":{"url":"https://swift.org/a_(b)"}}"#
+        let payloads = [
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","name":"web_search"}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"swift "}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"6\"}"}}"#,
+            #"{"type":"content_block_stop","index":0}"#,
+            #"{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","content":[]}}"#,
+            #"{"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}"#,
+            #"{"type":"content_block_delta","index":2,"delta":"# + cite + "}",
+            #"{"type":"content_block_delta","index":2,"delta":"# + cite + "}",
+            #"{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Swift 6 shipped."}}"#,
+            #"{"type":"content_block_stop","index":2}"#,
+            #"{"type":"message_stop"}"#
+        ]
+        var decoder = AIStreamDecoder(shape: .anthropic)
+        let stream = Data(payloads.map { "data: \($0)\n\n" }.joined().utf8)
+        let events = (try? decoder.feed(stream)) ?? []
+        let link = " ([swift.org](https://swift.org/a_%28b%29))"
+        expect(
+            events == [
+                .searching(nil), .searched("swift 6"), .text("Swift 6 shipped."), .text(link),
+                .finished
+            ],
+            "a server search reports its query, and a block's sources follow it once")
+        expect(
+            ChatReferences.extract(from: "Swift 6 shipped." + link).map(\.url.absoluteString)
+                == ["https://swift.org/a_%28b%29"],
+            "the inlined citation is a source the transcript reads")
+        expect(
+            !events.contains {
+                if case .toolCallRequested = $0 { return true }; return false
+            },
+            "a server tool never reaches Tinycast's own tool loop")
+    }
+
     static func toolCapabilitiesFollowTheRoute() {
         let connection = AIConnection(provider: .anthropic, models: ["claude"])
         expect(
@@ -317,7 +454,7 @@ struct AIProviderTests {
         let openAI = AIRequestBody.make(
             turn,
             configuration: AIHTTPConfiguration(
-                provider: .openAI, baseURL: URL(string: "https://api.openai.com/v1")!,
+                provider: .openAICompatible, baseURL: URL(string: "https://api.openai.com/v1")!,
                 model: "gpt-5"))
         let catalog = (openAI["tools"] as? [[String: Any]])?.first
         expect(
@@ -399,7 +536,7 @@ struct AIProviderTests {
         expect(
             AIConnection(provider: .anthropic, baseURL: "https://gateway.example", models: ["m"])
                 .reasoningOptions(for: "m") == nil,
-            "the Anthropic shape is out of scope whatever it points at")
+            "the Anthropic shape never takes the gateway's thinking switch")
 
         let catalogued = AIConnection(
             id: UUID(), provider: .openRouter, baseURL: "https://gateway.example", models: ["m"],
@@ -455,7 +592,7 @@ struct AIProviderTests {
         expect(unset["reasoning_effort"] == nil, "Default still sends no field")
     }
 
-    static func declaredLevelsNeverReachAVendorOrOutliveTheirDeclaration() {
+    static func declaredLevelsNeverOutliveTheirDestination() {
         var gateway = AIConnection(
             provider: .openAI, baseURL: "https://gateway.example/v1", models: ["m"])
         gateway.declareLevels(["low", "high"], for: "m")
@@ -469,6 +606,7 @@ struct AIProviderTests {
 
         var vendor = gateway
         vendor.baseURL = AIProviderKind.openAI.defaultBaseURL
+        vendor.dropDeclaredLevels()
         expect(
             vendor.reasoningOptions(for: "m") == nil,
             "levels declared for a gateway are not offered once the URL is the vendor's own")
@@ -499,16 +637,115 @@ struct AIProviderTests {
             "OpenRouter's catalog is no declaration, so a moved URL keeps it")
 
         expect(gateway.takesDeclaredLevels, "a gateway takes declared levels")
-        expect(!vendor.takesDeclaredLevels, "a vendor URL does not")
+        expect(vendor.takesDeclaredLevels, "and so does a vendor's own URL")
         expect(
             !AIConnection(provider: .openRouter, baseURL: "https://proxy.example/v1")
                 .takesDeclaredLevels,
             "OpenRouter at any URL does not, because its catalog names the levels")
     }
 
+    static func vendorsTakeTheirOwnDeclaredLevels() {
+        var openAI = AIConnection(provider: .openAI, models: ["m"])
+        openAI.declareLevels(["max", "none", "low", "xhigh", "bogus"], for: "m")
+        expect(
+            openAI.reasoningOptions(for: "m")?.efforts == ["default", "low", "xhigh", "max", "none"],
+            "OpenAI takes its whole ladder, with None only once declared")
+        var anthropic = AIConnection(provider: .anthropic, models: ["m"])
+        anthropic.declareLevels(["minimal", "none", "low", "max"], for: "m")
+        expect(
+            anthropic.reasoningOptions(for: "m")?.efforts == ["default", "low", "max"],
+            "Anthropic has no minimal effort and no None")
+        var gemini = AIConnection(provider: .gemini, models: ["m"])
+        gemini.declareLevels(["xhigh", "high", "none"], for: "m")
+        expect(
+            gemini.reasoningOptions(for: "m")?.efforts == ["default", "high", "none"],
+            "Gemini stops at high and may declare None")
+        expect(gemini.offeredEffort("none", for: "m") == "none", "a declared None is sent")
+
+        let turn = AIRequest(messages: [AIMessage(role: .user, text: "hi")])
+        func body(_ provider: AIProviderKind, effort: String?) -> [String: Any] {
+            AIRequestBody.make(
+                turn,
+                configuration: AIHTTPConfiguration(
+                    provider: provider, baseURL: URL(string: provider.defaultBaseURL)!,
+                    model: "m", effort: effort))
+        }
+        expect(
+            (body(.openAI, effort: "high")["reasoning"] as? [String: String])?["effort"] == "high",
+            "Responses carries the effort in its reasoning object")
+        expect(
+            (body(.anthropic, effort: "max")["output_config"] as? [String: String])?["effort"]
+                == "max",
+            "Anthropic carries it in output_config")
+        let geminiNone = body(.gemini, effort: "none")
+        expect(
+            geminiNone["reasoning_effort"] as? String == "none" && geminiNone["thinking"] == nil,
+            "a vendor's None is its own reasoning_effort, never the gateway switch")
+        expect(
+            body(.openAI, effort: "default")["reasoning"] == nil
+                && body(.anthropic, effort: "default")["output_config"] == nil
+                && body(.gemini, effort: "default")["reasoning_effort"] == nil,
+            "Default sends no field on any vendor")
+
+        let catalog = Data(
+            """
+            {"data":[
+                {"id":"claude-a","display_name":"Claude A","max_tokens":128000,"capabilities":{
+                    "effort":{"supported":true,"max":{"supported":true},
+                              "low":{"supported":true},"xhigh":{"supported":false}}}},
+                {"id":"claude-b","capabilities":{"effort":{"supported":false}}}
+            ]}
+            """.utf8)
+        let models = try? AIModelDiscovery.decode(catalog, shape: .openAI)
+        expect(
+            models?.first?.reasoningOptions?.efforts == ["low", "max"],
+            "Anthropic's catalog names each model's supported efforts in ladder order")
+        expect(
+            models?.last?.reasoningOptions?.efforts == [],
+            "a model without effort support names none")
+        expect(
+            models?.map(\.maxOutputTokens) == [128_000, nil],
+            "and each model's output ceiling where it states one")
+
+        var saved = AIConnection(provider: .anthropic, models: ["claude-a", "claude-b", "claude-c"])
+        saved.declareLevels(["high"], for: "claude-c")
+        saved.adoptCatalog(
+            (models ?? [])
+                + [
+                    .init(
+                        id: "claude-c", name: "C",
+                        reasoningOptions: .init(efforts: ["low"], defaultEffort: nil))
+                ])
+        expect(
+            saved.declaredLevels(for: "claude-a") == ["low", "max"],
+            "a model saved before its catalog was read takes the catalog's levels")
+        expect(saved.reasoningOptions?["claude-b"] == nil, "a model with no effort support takes none")
+        expect(saved.declaredLevels(for: "claude-c") == ["high"], "a reader's own declaration stays")
+        expect(saved.outputLimits == ["claude-a": 128_000], "only a stated ceiling is stored")
+
+        let url = URL(string: AIProviderKind.anthropic.defaultBaseURL)!
+        let known = AIRequestBody.make(
+            turn,
+            configuration: AIHTTPConfiguration(
+                provider: .anthropic, baseURL: url, model: "claude-a", maxOutputTokens: 128_000))
+        expect(
+            known["max_tokens"] as? Int == AIRequest.defaultMaxOutputTokens,
+            "a model ceiling never raises the caller's output budget")
+        let bounded = AIRequestBody.make(
+            AIRequest(messages: [], maxOutputTokens: 1_000),
+            configuration: AIHTTPConfiguration(
+                provider: .anthropic, baseURL: url, model: "claude-a", maxOutputTokens: 128_000))
+        expect(bounded["max_tokens"] as? Int == 1_000, "explicit generation budgets remain bounded")
+        let unknown = AIRequestBody.make(
+            turn, configuration: AIHTTPConfiguration(provider: .anthropic, baseURL: url, model: "x"))
+        expect(
+            unknown["max_tokens"] as? Int == AIRequest.defaultMaxOutputTokens,
+            "an unknown one keeps the cap every Claude model accepts")
+    }
+
     static func providerPresetsResolveEndpoints() {
         let expected: [(AIProviderKind, String)] = [
-            (.openAI, "https://api.openai.com/v1/chat/completions"),
+            (.openAI, "https://api.openai.com/v1/responses"),
             (.anthropic, "https://api.anthropic.com/v1/messages"),
             (.gemini, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),
             (.openRouter, "https://openrouter.ai/api/v1/chat/completions"),
@@ -666,7 +903,7 @@ struct AIProviderTests {
                 && router.capabilities(for: "model-b").images
                 && router.capabilities(for: "model-a").webSearch,
             "OpenRouter gates images by the catalog and searches for every model")
-        let direct = AIConnection(provider: .openAI, models: ["model-a"])
+        let direct = AIConnection(provider: .gemini, models: ["model-a"])
         expect(
             direct.capabilities(for: "model-a").images
                 && !direct.capabilities(for: "model-a").webSearch,
@@ -1472,11 +1709,13 @@ struct AIProviderTests {
         expect(fresh.opensTo == .recent, "chat reopens on the recent conversation by default")
         expect(fresh.newChatAfter == .fiveMinutes, "the idle window defaults to five minutes")
         expect(fresh.toolRounds == .twentyFive, "a reply's tool rounds default to 25")
+        expect(!fresh.expandsReasoning, "thinking starts folded by default")
 
         fresh.retention = .week
         fresh.opensTo = .newConversation
         fresh.newChatAfter = .never
         fresh.toolRounds = .fifty
+        fresh.expandsReasoning = true
         let reopened = AISettingsStore(defaults: defaults)
         expect(reopened.toolRounds == .fifty, "the tool round cap persists")
         reopened.toolRounds = .unlimited
@@ -1496,6 +1735,7 @@ struct AIProviderTests {
         expect(reopened.retention == .week, "retention persists")
         expect(reopened.opensTo == .newConversation, "the open policy persists")
         expect(reopened.newChatAfter == .never, "Never persists rather than reading as the default")
+        expect(reopened.expandsReasoning, "Expand thinking persists")
     }
 
     static func onDeviceSelectionsRoundTripAndLead() {
@@ -1880,6 +2120,16 @@ struct AIProviderTests {
         expect(
             openCodeCatalog.map(\.acceptsImages) == [true, true, false],
             "OpenCode takes images only where the model's input does")
+        expect(
+            openCodeCatalog.allSatisfy(\.supportsTools),
+            "OpenCode retains advertised tool support")
+        let textOnlyModels = #"""
+            {"data":[{"id":"text","providerID":"local","capabilities":{"tools":false}},
+            {"id":"unknown","providerID":"local"}]}
+            """#
+        expect(
+            InstalledAIModel.openCodeCatalog(textOnlyModels).map(\.supportsTools) == [false, false],
+            "OpenCode models without advertised tool support do not offer tools")
         expect(
             InstalledAIModel.openCodeCatalog("Error: server failed to start").isEmpty,
             "an OpenCode answer that is not the model list yields no models")

@@ -19,11 +19,11 @@ extension SiriWindowPlacement: AppEnum {
 @AppIntent(.tool)
 #endif
 struct SiriOpenQuicklinkIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open Quicklink in Mycast"
+    static let title: LocalizedStringResource = "Open Quicklink in My Launcher"
     static let description = IntentDescription("Open a configured quicklink using supplied arguments without reading clipboard or selected text.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Quicklink", description: "The enabled quicklink configured in Mycast.") var target: SiriQuicklinkEntity
+    @Parameter(title: "Quicklink", description: "The enabled quicklink configured in My Launcher.") var target: SiriQuicklinkEntity
     @Parameter(title: "Argument names", description: "The quicklink’s named arguments in value order.", default: [])
     var names: [String]
     @Parameter(title: "Argument values", description: "One supplied value for each argument name, in matching order.", default: [])
@@ -42,8 +42,8 @@ struct SiriOpenQuicklinkIntent: AppIntent {
 @AppIntent(.tool)
 #endif
 struct SiriPlaceWindowIntent: AppIntent {
-    static let title: LocalizedStringResource = "Place Application Window with Mycast"
-    static let description = IntentDescription("Move a window belonging to the named application using Mycast’s window controls.")
+    static let title: LocalizedStringResource = "Place Application Window with My Launcher"
+    static let description = IntentDescription("Move a window belonging to the named application using My Launcher’s window controls.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
     @Parameter(title: "Application", description: "The installed application whose window should move.")
@@ -63,11 +63,11 @@ struct SiriPlaceWindowIntent: AppIntent {
 @AppIntent(.tool)
 #endif
 struct SiriRunLayoutIntent: AppIntent {
-    static let title: LocalizedStringResource = "Apply Window Layout with Mycast"
+    static let title: LocalizedStringResource = "Apply Window Layout with My Launcher"
     static let description = IntentDescription("Apply an existing saved window layout and report any partial completion.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
-    @Parameter(title: "Window layout", description: "The existing layout saved in Mycast.") var target: SiriWindowLayoutEntity
+    @Parameter(title: "Window layout", description: "The existing layout saved in My Launcher.") var target: SiriWindowLayoutEntity
     @Dependency private var siri: SiriCoordinator
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -81,7 +81,7 @@ struct SiriRunLayoutIntent: AppIntent {
 @AppIntent(.tool)
 #endif
 struct SiriRunShortcutIntent: AppIntent {
-    static let title: LocalizedStringResource = "Run Apple Shortcut with Mycast"
+    static let title: LocalizedStringResource = "Run Apple Shortcut with My Launcher"
     static let description = IntentDescription("Run a shortcut from the current user’s Shortcuts library and wait for its result.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
@@ -102,14 +102,8 @@ struct MycastAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SiriFindNotesIntent(), phrases: ["Find notes in \(.applicationName)"],
                     shortTitle: "Find Notes", systemImageName: "note.text")
-        AppShortcut(intent: SiriFindClipsIntent(), phrases: ["Find clips in \(.applicationName)"],
-                    shortTitle: "Find Clips", systemImageName: "doc.on.clipboard")
         AppShortcut(intent: SiriCreateNoteIntent(), phrases: ["Create a note in \(.applicationName)"],
                     shortTitle: "Create Note", systemImageName: "square.and.pencil")
-        AppShortcut(intent: SiriStartRecordingIntent(), phrases: ["Start recording in \(.applicationName)"],
-                    shortTitle: "Start Recording", systemImageName: "mic")
-        AppShortcut(intent: SiriStopRecordingIntent(), phrases: ["Stop recording in \(.applicationName)"],
-                    shortTitle: "Stop Recording", systemImageName: "stop.circle")
         AppShortcut(intent: SiriOpenApplicationIntent(), phrases: ["Launch an app with \(.applicationName)"],
                     shortTitle: "Launch Application", systemImageName: "app")
         AppShortcut(intent: SiriOpenQuicklinkIntent(), phrases: ["Open a quicklink in \(.applicationName)"],

@@ -3,6 +3,7 @@ import SwiftUI
 /// An installed tool's command path and launch variables, saved as each field is left.
 struct AIProviderAdvancedSection: View {
     @Environment(AISettingsStore.self) private var settings
+    @Environment(MainAppLink.self) private var mainApp
 
     let kind: InstalledAIKind
     /// What the lookup found, where Choose… opens.
@@ -131,7 +132,7 @@ struct AIProviderAdvancedSection: View {
                     """)
         }
         if kind.isManagedVariable(name) {
-            return String(localized: "Tinycast sets \(name) itself, so this value is not used.")
+            return String(localized: "My Launcher sets \(name) itself, so this value is not used.")
         }
         return nil
     }
@@ -160,6 +161,7 @@ struct AIProviderAdvancedSection: View {
                     InstalledAIVariable(
                         name: $0.name.trimmingCharacters(in: .whitespaces), value: $0.value)
                 }, for: kind)
+            mainApp.send(.installedAILaunchChanged(kind))
             saveFailed = false
         } catch {
             saveFailed = true
@@ -183,7 +185,7 @@ struct AIProviderAdvancedSection: View {
             ?? FileManager.default.homeDirectoryForCurrentUser
         guard
             let url = ExecutablePicker.choose(
-                message: String(localized: "Choose the \(kind.command) command Tinycast should run."),
+                message: String(localized: "Choose the \(kind.command) command My Launcher should run."),
                 startingAt: start)
         else { return }
         path = (url.path as NSString).abbreviatingWithTildeInPath

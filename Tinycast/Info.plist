@@ -20,15 +20,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>TinycastURLScheme</key>
+	<string>$(TINYCAST_URL_SCHEME)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>Raycast and Tinycast URL Scheme</string>
+			<string>Raycast and My Launcher URL Scheme</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>raycast</string>
-				<string>tinycast</string>
+				<string>$(TINYCAST_URL_SCHEME)</string>
 				<string>com.raycast</string>
 			</array>
 		</dict>
@@ -42,7 +44,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.tinycast.backup</string>
 			<key>UTTypeDescription</key>
-			<string>Tinycast Backup</string>
+			<string>My Launcher Backup</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -64,17 +66,17 @@
 	<key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Mycast uses automation to perform system actions you explicitly run.</string>
+	<string>My Launcher uses automation to perform system actions you explicitly run.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Mycast shows a camera preview so you can check yourself, and take a photo to the clipboard.</string>
+	<string>My Launcher shows a camera preview so you can check yourself, and take a photo to the clipboard.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Mycast records audio only while you use Dictation, to transcribe it on your Mac.</string>
+	<string>My Launcher records audio only while you use Dictation, to transcribe it on your Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Mycast accesses your events to show your schedule and let you join meetings.</string>
+	<string>My Launcher accesses your events to show your schedule and let you join meetings.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Mycast lets extensions you run read and edit your reminders.</string>
+	<string>My Launcher lets extensions you run read and edit your reminders.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Mycast uses Bluetooth access only when you run the Toggle Bluetooth action.</string>
+	<string>My Launcher uses Bluetooth access only when you run the Toggle Bluetooth action.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Tinycast</string>
 </dict>

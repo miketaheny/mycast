@@ -24,6 +24,7 @@ struct QuicklinkTests {
         persistence()
         readsADatabaseWrittenElsewhere()
         corruptDatabaseIsPreserved()
+        replaceIsAllOrNothing()
         archiveRoundTrip()
         archiveMerge()
         archiveAcceptsAHandWrittenFile()
@@ -353,7 +354,7 @@ struct QuicklinkTests {
         expect(!restored.isEnabled, "the enabled flag survives")
     }
 
-    /// The bound column order must match the read order, and an older table must gain `is_enabled`.
+    /// The bound column order must match the read order, whatever order the table stores.
     static func readsADatabaseWrittenElsewhere() {
         let dir = scratchDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -364,7 +365,7 @@ struct QuicklinkTests {
             CREATE TABLE quicklinks(
               id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, link TEXT NOT NULL,
               open_with TEXT, icon TEXT, in_root_search INTEGER NOT NULL DEFAULT 1,
-              pinned_at REAL, created_at REAL NOT NULL
+              pinned_at REAL, created_at REAL NOT NULL, is_enabled INTEGER NOT NULL DEFAULT 1
             );
             INSERT INTO quicklinks(id, name, link, open_with, icon, in_root_search, created_at)
               VALUES('\(id.uuidString)', 'Jira', 'https://jira.example.com', NULL, 'ticket', 0, 1000);
@@ -381,12 +382,7 @@ struct QuicklinkTests {
         expect(row.openWithBundleID == nil, "a null open-with reads as none")
         expect(!row.showsInRootSearch, "the root-search flag lines up")
         expect(!row.isPinned, "a null pin stamp reads as unpinned")
-        expect(row.isEnabled, "a table written before is_enabled loads its rows as enabled")
-
-        // A second open must find the column already there rather than adding it twice.
-        let reopened = QuicklinkStore(directory: dir)
-        reopened.load()
-        expect(reopened.quicklinks.count == 1, "the migrated table reopens cleanly")
+        expect(row.isEnabled, "the enabled column lines up")
     }
 
     /// Quicklinks are authored data, so an unreadable database is reported, never recreated.
@@ -406,6 +402,39 @@ struct QuicklinkTests {
         expect(
             throwsError(store, link("Anything")) == .storageUnavailable,
             "a mutation refuses rather than pretending to save")
+    }
+
+    static func replaceIsAllOrNothing() {
+        let dir = scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = QuicklinkStore(directory: dir)
+        _ = try? store.add(link("Kept"))
+        var published = 0
+        store.onChange = { _ in published += 1 }
+        sqlite(
+            dir.appendingPathComponent("quicklinks.sqlite3"),
+            """
+            CREATE TRIGGER reject AFTER INSERT ON quicklinks WHEN NEW.name = 'Rejected'
+            BEGIN SELECT RAISE(ABORT, 'rejected'); END;
+            """)
+
+        let failed = store.replace(with: [link("Imported"), link("Rejected")])
+        expect(failed == 0, "an import whose write fails adds nothing")
+        expect(names(store) == ["Kept"], "a failed import leaves the library in memory untouched")
+        expect(published == 0, "a failed import publishes nothing")
+        let reopened = QuicklinkStore(directory: dir)
+        reopened.load()
+        expect(names(reopened) == ["Kept"], "a failed import leaves the library on disk untouched")
+
+        let replaced = store.replace(with: [link("One"), link("Two"), link("one")])
+        expect(replaced == 2, "a clean import replaces the library, skipping a duplicate name")
+        expect(names(store) == ["One", "Two"], "the replaced library holds only the import")
+        expect(published == 1, "a whole import publishes once")
+
+        let appended = store.append([link("Three"), link("Two")])
+        expect(appended.map(\.name) == ["Three"], "an append skips a name already taken")
+        expect(names(store) == ["One", "Three", "Two"], "an append keeps the library and sorts it")
+        expect(published == 2, "a whole append publishes once")
     }
 
     // MARK: - Archive

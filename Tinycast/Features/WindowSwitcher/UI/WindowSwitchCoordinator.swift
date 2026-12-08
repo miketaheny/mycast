@@ -39,6 +39,13 @@ final class WindowSwitchCoordinator {
         paletteCoordinator.togglePalette(mode: .switchWindows)
     }
 
+    /// A link's text filters the list it opens; there is no held chord to switch on release.
+    func show(query: String) {
+        guard settings.navigationEnabled, hasAccessibility() else { return }
+        disarmSwitchOnRelease()
+        paletteCoordinator.togglePalette(mode: .switchWindows, seeding: query)
+    }
+
     /// The first step lands on the window behind the current one, which the list opens on.
     private func step(by offset: Int) {
         let count = session.filtered.count
@@ -132,7 +139,7 @@ final class WindowSwitchCoordinator {
 
     private func reportPermissionFailure() async {
         let openSettings = await core.reportFailure(
-            title: String(localized: "Tinycast Needs Accessibility Access"),
+            title: String(localized: "My Launcher Needs Accessibility Access"),
             message: String(localized: "Switching windows reads and raises other apps' windows."),
             symbol: "macwindow.on.rectangle", recovery: String(localized: "Open Settings"))
         if openSettings { Permissions.openAccessibilitySettings() }

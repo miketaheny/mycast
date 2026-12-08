@@ -163,7 +163,8 @@ whole stack for that same root search from any depth.
 `EscapeKeyBehavior` (General settings) can trade the walk back for the old behavior: under
 `closeAndPopToRoot` an empty field closes the window and resets it immediately, whatever Pop to Root
 Search says. Clearing the query is still the first press either way. In compact mode, expanded
-launcher root search always clears, then collapses, then closes, under either preference.
+launcher root search always collapses to the bar, clearing the query, then closes, under either
+preference.
 
 The header draws a back chevron on **every** screen but the launcher: leaving is what the icon
 slot means once you are off the root, and a slot that changed shape with provenance would read
@@ -273,11 +274,12 @@ Mouse and keyboard activation synchronously call `LauncherCoordinator.runCommand
 with animations disabled. No merge animation or delayed activation survives beneath the destination
 screen. Palette screens push over root search as before; Show Notes closes the palette and opens
 its existing window. The summon reveal still animates independently.
-Both compact and expanded surfaces use native regular glass without a custom scrim.
-The compact capsule and buttons have no additional surface mask or painted fill.
+The compact bar lays `panelScrim` over its capsule and buttons through a mask that follows the
+reveal, as the expanded panel lays it over its glass; the selected button stays out of the mask so
+its tint reads undimmed.
 
-At expanded launcher root, Escape clears the query while setting `forceExpanded`, so clearing and
-collapsing remain separate presses. The next Escape clears that flag and collapses; another closes.
+At expanded launcher root, Escape clears both the query and `forceExpanded`, so one press returns
+to the bar whether typing or ↓ expanded it, since the bar is compact's resting state; another closes.
 Menus and argument fields still take precedence, and sub-screen navigation keeps its own behavior.
 
 The glass is a background of the header, not a wrapper around it: the field keeps its one structural
@@ -600,8 +602,8 @@ moves the caret to the end, which only differs from a normal paste when pasting 
 Most ⌘/⌃ chords reach SwiftUI's `onKeyPress` fine. Several kinds do not. All but the last are
 handled in `PalettePanel.sendEvent` before `super` hands the event to the responder chain:
 
-- **A bare backspace** — the field editor consumes it as an edit (`onBareBackspace`).
-- **Chords with no main menu item** — ⌘, and ⌘w, which an app with a menu bar would never see here.
+- **A bare backspace**: the field editor consumes it as an edit (`onBareBackspace`).
+- **Chords with no main menu item**: ⌘w, which an app with a menu bar would never see here.
 - **The physical number-row slots.** `FavoriteSlots` matches ⌘1…⌘0 by key code before fixed command
   chords, then publishes the resolved position to the active screen. Only the launcher and clipboard
   screens intercept these slots; other screens keep their own ⌘-number shortcuts. The compact bar

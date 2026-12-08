@@ -3,8 +3,12 @@ import SwiftUI
 @main
 enum TinycastLaunch {
     static func main() {
+        LaunchedExecutable.pin()
         AppSettings.pinLanguage()
-        TinycastApp.main()
+        switch ProcessRole.current {
+        case .main: TinycastApp.main()
+        case .settings: SettingsApp.main()
+        }
     }
 }
 
@@ -27,6 +31,30 @@ struct TinycastApp: App {
         } label: {
             CalendarMenuBarLabel(appName: appName)
         }
+
+        MenuBarExtra(isInserted: tilingMenuBarInsertion) {
+            TilingMenuBarMenu()
+                .environment(AppCore.shared)
+                .environment(AppCore.shared.settings)
+        } label: {
+            TilingMenuBarLabel()
+                .environment(AppCore.shared)
+                .environment(AppCore.shared.settings)
+        }
+    }
+
+    private var tilingMenuBarInsertion: Binding<Bool> {
+        let settings = AppCore.shared.settings
+        let isInserted = settings.tilingEnabled && settings.tilingMenuBarStyle != .off
+        return Binding(
+            get: { isInserted },
+            set: { inserted in
+                if inserted {
+                    if settings.tilingMenuBarStyle == .off { settings.tilingMenuBarStyle = .full }
+                } else if settings.tilingEnabled && settings.tilingMenuBarStyle != .off {
+                    settings.tilingMenuBarStyle = .off
+                }
+            })
     }
 
     /// Read in `body` for Observation; SwiftUI echoes the binding back, so only a change writes.
@@ -74,16 +102,12 @@ struct TinycastApp: App {
             Button("Check for Updates…") { AppCore.shared.updateCoordinator.checkForUpdates() }
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { AppCore.shared.settingsCoordinator.showSettings() }
+            Button("Settings…") { AppCore.shared.launcherCoordinator.runCommand(.settings) }
                 .keyboardShortcut(",")
         }
         CommandGroup(replacing: .appTermination) {
-            Button("Close Window") {
-                // The chat window closes itself when it is in front; otherwise ⌘Q is Settings'.
-                guard !AppCore.shared.aiChatCoordinator.closeWindowIfKey() else { return }
-                AppCore.shared.settingsCoordinator.closeSettings()
-            }
-            .keyboardShortcut("q")
+            Button("Close Window") { _ = AppCore.shared.aiChatCoordinator.closeWindowIfKey() }
+                .keyboardShortcut("q")
         }
     }
 }

@@ -77,6 +77,11 @@ final class ModifierTapMonitor: HealthCheckable {
         syncTapPresence()
     }
 
+    /// Settings' process runs no tap, so its recorders show the main app's answer.
+    func adoptNeedsAccessibility(_ needs: Bool) {
+        if needsAccessibility != needs { needsAccessibility = needs }
+    }
+
     /// Modifier-only bindings currently assigned; an empty set tears the tap down entirely.
     func update(bound: Set<HotKeyBinding>, holdKey: ModifierKey? = nil) {
         guard bound != self.bound || holdKey != self.holdKey else { return }
@@ -272,7 +277,7 @@ final class ModifierTapMonitor: HealthCheckable {
         else {
             // Even a listen-only tap needs Accessibility; the health timer retries until granted.
             if !loggedTapFailure {
-                NSLog("Tinycast: Failed to create modifier event tap")
+                NSLog("My Launcher: Failed to create modifier event tap")
                 loggedTapFailure = true
             }
             needsAccessibility = true

@@ -37,7 +37,7 @@ Independently of the folder tree, every mature subsystem has converged on the sa
 │ Calculator/* · EmojiCatalog · EmojiGridGeometry · SystemAction ·            │
 │ VolumeLevel ·                                                              │
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
-│ CustomWindowSize{,Store} · Room/* ·                                        │
+│ CustomWindowSize{,Store} · Room/* · Tiling/Model/* ·                       │
 │ PaletteRowIndex ·                                                          │
 │ Uninstall{Target,SearchRoot,Rules,Protection,Plan} ·                       │
 │ Quicklink{,Destination,Store,Archive} · AppleShortcut · Notes/Model/* ·    │
@@ -56,7 +56,7 @@ Independently of the folder tree, every mature subsystem has converged on the sa
 │ All platform I/O, one folder per feature.                                  │
 │ AppIndex · FileIndexer · SettingsPaneScanner ·                             │
 │ AXWindowAccess · AXScreens · WindowInventory · WindowLayoutRunner ·        │
-│ RoomWindowSweep · RoomRunner ·                                             │
+│ RoomWindowSweep · RoomRunner · Tiling/Service/* ·                          │
 │ IconCache · WindowMover · UninstallScanner · UninstallRunner ·             │
 │ SystemActionRunner · QuicklinkLauncher · TextInjector ·             │
 │ SnippetKeywordListener · NotesRepository · CurrencyRateStore · Paster ·    │
@@ -70,7 +70,7 @@ Independently of the folder tree, every mature subsystem has converged on the sa
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ published through
 ┌─ OBSERVABLE STATE ───────────────▼─────────────────────────────────────────┐
-│ 39 @MainActor @Observable stores, sessions, indices and State types        │
+│ App-owned @MainActor @Observable stores, sessions, indices and State types │
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ rendered by
 ┌─ VIEW ───────────────────────────▼─────────────────────────────────────────┐
@@ -106,6 +106,18 @@ the shared primitives and system shims every feature draws on. Neither may depen
 
 ## Single-owner core
 
+`AppCore` also owns `WindowPlacementStore`, `WindowPlacementCoordinator`, `TilingStore`, and
+`TilingCoordinator`. The optional automatic window service observes app/window and display events,
+partitions learned placements by complete display configuration, and cancels stale saves across
+reconfiguration. Named layout runs, Rooms, and active Tiling temporarily pause this service. See
+[Window Management](features/window-management.md#automatic-placement) and
+[Tiling & Workspaces](features/tiling.md).
+
+`AppCore.chatPresets` owns the channel-local preset library through `Service/ChatPresetStore`.
+`AIChatCoordinator` exposes creation, revision and deletion to views; new chats snapshot a preset's
+instructions, optional model and tool scope into `ChatSession`, persisted by `ChatHistoryStore`.
+Apple routes keep their existing routing and consent contract and do not consume preset instructions.
+
 `AppCore.shared` (`App/AppCore.swift`) is a `@MainActor` singleton owning every long-lived thing in the
 app: the stores (`AppIndex`, `ClipboardStore`, `SavedClipStore`, `SnippetsStore`, `QuicklinkStore`, `CustomCommandStore`,
 `FavoritesStore`, `VisibilityStore`, `AliasStore`, `LauncherRankingStore`, `CalculatorHistoryStore`,
@@ -132,18 +144,6 @@ fine too; deciding something with one is what the rule forbids. `showNotice`, `c
 
 New long-lived state belongs on `AppCore`, wired in `start()`. Do not create a competing singleton: this is a singleton, not a container.
 
-Saved Clips uses an `AppCore`-owned `SavedClipStore` and `SavedClipCoordinator`, reached through the
-existing command palette. The repository loads on first use, or for explicitly enabled Siri discovery,
-and performs file I/O off-main; its
-durable Application Support library is separate from Clipboard History and its retention policy.
-The list, preview and editor remain palette sub-screens. See [Saved Clips](features/clips.md).
-
-`AppCore` also owns `SavedClipIntelligenceService`, registered as an App Intents dependency. It reuses
-the shared Siri consent and Spotlight coordinator, filters live clips before retrieval, and validates
-source revisions after generation. `ClipAnswerGenerationService` uses typed Apple model responses
-without tools; organization opens the existing editor against the original record snapshot. No
-second library or index owns authored clip data.
-
 Clipboard text recognition runs outside the process. `AppCore` owns the indexer;
 the stateless `ClipboardTextWorker` runs one bundled `ClipboardTextHelper` per item, from
 `Contents/Helpers`, and reaps it before returning. Vision's and PDFKit's allocations therefore belong
@@ -159,8 +159,8 @@ store starts the helper on demand and reaps it after the selected idle delay or 
 ## Entry points and windows
 
 `TinycastLaunch` (`@main`) pins the interface language, then runs `TinycastApp`, which declares
-only two `MenuBarExtra` scenes — Tinycast's own item and the
-calendar's, each inserted by one preference and independent of the other; everything else visible is
+only three `MenuBarExtra` scenes — Tinycast's own item, the calendar's, and Tiling's workspace
+indicator, each inserted by one preference and independent of the others; everything else visible is
 driven imperatively from AppKit. Extension menu extras are dynamic `NSStatusItem`s owned entirely by
 `Features/Extensions/`, through `ExtensionManager`, with no scene or lifecycle wiring in the core.
 
@@ -181,14 +181,6 @@ driven imperatively from AppKit. Extension menu extras are dynamic `NSStatusItem
   Its height fits the note up to 860pt and AppKit autosaves the frame; its TextKit 2 editor renders
   Markdown over the literal source, switches among local Markdown files and stays visible on focus
   loss. The displayed string is the canonical file source; there is no source/display mapping.
-  Its waveform action replaces the editor with the recorded-note library in the same panel, requesting
-  a 480pt height. `AppCore.noteRecordings` owns `NoteRecordingCoordinator`, which owns disk-backed
-  microphone capture, playback and processing. It borrows `AppCore.dictationModels` for local
-  transcription and the existing AI provider factory for explicitly requested text generation.
-  Recordings use independent UUID directories under the channel's `NoteRecordings` Application
-  Support root; generated Markdown enters `NotesStore` as a new file. Audio never enters a model
-  provider request. Hiding the panel stops playback while capture continues, exposed by the Notes
-  menu-bar recording indicator. Disabling Notes or quitting finalizes capture and cancels processing.
   See [features/notes.md](features/notes.md).
 - **AI Chat** — a titled `AppWindowController` window owned by `AIChatCoordinator`: an
   `NSSplitViewController` with a collapsible sidebar of saved chats beside the open conversation, as
@@ -271,6 +263,7 @@ Tinycast/
   Platform/         system shims: Permissions, LaunchAtLogin, InputSourceSwitcher, ScreenTarget,
                     AppDisplayName,
                     NotificationToken, AppPaths, Signposts, HealthTicker, Memo, ActivationPolicy,
+                    QuickLookPolicy,
                     Images/, Compression/
   Resources/        RaycastRuntime.generated.js, the embedded extension runtime
   Palette/          the palette shell: PalettePanel, PaletteWindowController, RootPaletteView,
@@ -282,7 +275,7 @@ Tinycast/
     PaletteRowIndex.swift   the flat selection index — palette-owned, so it sits at the top
     Launcher/ Clipboard/ Clips/ Calculator/ Calendar/ Emoji/ FileSearch/ MenuSearch/ Notes/
     Quicklinks/ Snippets/ Uninstall/ SystemActions/ CustomCommands/ HotKeys/ Backup/
-    WindowManagement/ Onboarding/ Updates/ Support/ AI/ Settings/
+    WindowManagement/ Tiling/ Onboarding/ Updates/ Support/ AI/ Settings/
     Extensions/
         Model/      pure — the harness inputs
         Service/    effects — stores, monitors, runners, AppKit glue

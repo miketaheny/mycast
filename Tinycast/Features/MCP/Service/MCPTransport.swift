@@ -30,14 +30,14 @@ enum MCPTransportError: LocalizedError, Equatable {
         case .invalidEndpoint(let detail): return detail
         case .requestFailed(let detail): return detail
         case .malformedResponse:
-            return String(localized: "The server sent a response Tinycast could not read.")
+            return String(localized: "The server sent a response My Launcher could not read.")
         case .timedOut: return String(localized: "The server did not respond in time.")
         }
     }
 }
 
 /// What a Settings row shows, and what decides whether a server's tools are on offer.
-enum MCPServerStatus: Equatable, Sendable {
+enum MCPServerStatus: Codable, Equatable, Sendable {
     case stopped
     case signInRequired
     case connecting

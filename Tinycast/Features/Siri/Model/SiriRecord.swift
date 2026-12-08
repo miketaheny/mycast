@@ -1,17 +1,15 @@
 import Foundation
 
 enum SiriCategory: String, CaseIterable, Sendable {
-    case notes, clips, recordings, launcher
+    case notes, launcher
 }
 
 enum SiriRecordKind: String, CaseIterable, Codable, Sendable {
-    case note, clip, recording, application, quicklink, windowLayout, appleShortcut
+    case note, application, quicklink, windowLayout, appleShortcut
 
     var category: SiriCategory {
         switch self {
         case .note: .notes
-        case .clip: .clips
-        case .recording: .recordings
         case .application, .quicklink, .windowLayout, .appleShortcut: .launcher
         }
     }
@@ -26,7 +24,6 @@ struct SiriRecord: Equatable, Sendable {
     var text: String = ""
     var modifiedAt: Date = .distantPast
     var keywords: [String] = []
-    var clipMetadata: SiriClipMetadata?
 
     func scopedID(bundleIdentifier: String) -> String {
         bundleIdentifier + ":" + kind.rawValue + ":" + Data(id.utf8).base64EncodedString()
@@ -60,11 +57,7 @@ enum SiriWindowPlacement: String, CaseIterable, Sendable {
 enum SiriAction: Sendable {
     case open(kind: SiriRecordKind, id: String)
     case createNote(title: String, text: String)
-    case saveClip(title: String, text: String)
     case summarize(kind: SiriRecordKind, id: String)
-    case startRecording, stopRecording
-    case readTranscript(id: String)
-    case generateRecap(id: String)
     case openQuicklink(id: String, arguments: [String: String])
     case placeWindow(applicationID: String, placement: SiriWindowPlacement)
     case runLayout(id: String)
@@ -74,8 +67,6 @@ enum SiriAction: Sendable {
         switch self {
         case .open(let kind, _), .summarize(let kind, _): kind.category
         case .createNote: .notes
-        case .saveClip: .clips
-        case .startRecording, .stopRecording, .readTranscript, .generateRecap: .recordings
         case .openQuicklink, .placeWindow, .runLayout, .runShortcut: .launcher
         }
     }
@@ -94,12 +85,12 @@ enum SiriFailure: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .disabled: String(localized: "Enable this category in Mycast’s Siri settings first.")
-        case .unavailable: String(localized: "This Mycast feature is unavailable.")
-        case .staleReference: String(localized: "This item is no longer available. Search again in Mycast.")
-        case .busy: String(localized: "Mycast is busy. Try again when the current operation finishes.")
+        case .disabled: String(localized: "Enable this category in My Launcher’s Siri settings first.")
+        case .unavailable: String(localized: "This My Launcher feature is unavailable.")
+        case .staleReference: String(localized: "This item is no longer available. Search again in My Launcher.")
+        case .busy: String(localized: "My Launcher is busy. Try again when the current operation finishes.")
         case .invalidArguments: String(localized: "Provide one value for each named quicklink argument.")
-        case .ambientInput: String(localized: "This quicklink needs clipboard or selected text. Open it in Mycast.")
+        case .ambientInput: String(localized: "This quicklink needs clipboard or selected text. Open it in My Launcher.")
         case .noWindow: String(localized: "The selected application has no available window.")
         case .operation(let message): message
         }

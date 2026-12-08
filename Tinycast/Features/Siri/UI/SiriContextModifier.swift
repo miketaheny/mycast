@@ -18,12 +18,6 @@ private struct SiriContextModifier: ViewModifier {
         let id = record.scopedID(bundleIdentifier: siri.bundleIdentifier)
         switch record.kind {
         case .note: return EntityIdentifier(for: SiriNoteEntity.self, identifier: id)
-        case .clip:
-            guard let metadata = record.clipMetadata,
-                siri.settings.allowsClip(collection: metadata.collection)
-            else { return nil }
-            return EntityIdentifier(for: SiriClipEntity.self, identifier: id)
-        case .recording: return EntityIdentifier(for: SiriRecordingEntity.self, identifier: id)
         case .application, .quicklink, .windowLayout, .appleShortcut: return nil
         }
     }

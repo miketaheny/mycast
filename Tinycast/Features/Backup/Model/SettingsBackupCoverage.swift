@@ -29,11 +29,13 @@ enum SettingsBackupCoverage {
         "openOnCursorScreen": .openOnCursorScreen,
         "paletteDraggable": .paletteDraggable,
         "animationsEnabled": .animationsEnabled,
+        "iconStyle": .iconStyle,
         "fileSearchEnabled": .fileSearchEnabled,
         "fileSearchScopes": .fileSearchScopes,
         "fileSearchIgnorePatterns": .fileSearchIgnorePatterns,
         "fileSearchRemovedDefaultPatterns": .fileSearchRemovedDefaultPatterns,
         "fileSearchShowInLauncher": .fileSearchShowInLauncher,
+        "fileSearchIncludesHiddenFiles": .fileSearchIncludesHiddenFiles,
         "notesEnabled": .notesEnabled,
         "notesRendersMarkdown": .notesRendersMarkdown,
         "notesShowsFormattingBar": .notesShowsFormattingBar,
@@ -41,6 +43,7 @@ enum SettingsBackupCoverage {
         "customCommandsEnabled": .customCommandsEnabled,
         "customCommandsShowInLauncher": .customCommandsShowInLauncher,
         "snippetsShowInLauncher": .snippetsShowInLauncher,
+        "snippetDefaultAction": .snippetDefaultAction,
         "navigationEnabled": .navigationEnabled,
         "menuSearchDisabledApps": .menuSearchDisabledApps,
         "menuSearchShowsAppleMenu": .menuSearchShowsAppleMenu,
@@ -48,6 +51,8 @@ enum SettingsBackupCoverage {
         "windowManagementShowInLauncher": .windowManagementShowInLauncher,
         "windowGap": .windowGap,
         "windowCycle": .windowCycle,
+        "windowWrapsDisplays": .windowWrapsDisplays,
+        "windowKeepsProportions": .windowKeepsProportions,
         "windowLayoutsShowInLauncher": .windowLayoutsShowInLauncher,
         "windowRoomsShowInLauncher": .windowRoomsShowInLauncher,
         "quicklinksEnabled": .quicklinksEnabled,
@@ -78,6 +83,64 @@ enum SettingsBackupCoverage {
 
     /// Keys kept out of a backup on purpose, each with the reason it has to stay out.
     static let deliberatelyExcluded: [String: String] = [
+        AppSettingsKey.windowPlacementEnabled.rawValue:
+            "Automatic window movement is opted into on this Mac; learned display profiles stay local.",
+        AppSettingsKey.tilingEnabled.rawValue:
+            "Automatic tiling rearranges open windows and parks inactive workspaces; an import must not switch it on.",
+        AppSettingsKey.tilingShowInLauncher.rawValue:
+            "Tiling preferences stay local to this Mac alongside its display workspace assignments.",
+        AppSettingsKey.tilingLayoutMode.rawValue:
+            "Tiling preferences stay local to this Mac alongside its display workspace assignments.",
+        AppSettingsKey.tilingInnerGap.rawValue:
+            "Tiling spacing is tuned to this Mac's displays.",
+        AppSettingsKey.tilingOuterGap.rawValue:
+            "Tiling spacing is tuned to this Mac's displays.",
+        AppSettingsKey.tilingTopGap.rawValue:
+            "Tiling edge padding is tuned to this Mac's displays.",
+        AppSettingsKey.tilingBottomGap.rawValue:
+            "Tiling edge padding is tuned to this Mac's displays.",
+        AppSettingsKey.tilingLeftGap.rawValue:
+            "Tiling edge padding is tuned to this Mac's displays.",
+        AppSettingsKey.tilingRightGap.rawValue:
+            "Tiling edge padding is tuned to this Mac's displays.",
+        AppSettingsKey.tilingSingleWindowMaxWidth.rawValue:
+            "Wide-display single-window cap is tuned to this Mac's displays.",
+        AppSettingsKey.tilingSingleWindowMaxHeight.rawValue:
+            "Wide-display single-window cap is tuned to this Mac's displays.",
+        AppSettingsKey.tilingHUDStyle.rawValue:
+            "Tiling preferences stay local to this Mac alongside its display workspace assignments.",
+        AppSettingsKey.tilingHUDPosition.rawValue:
+            "Tiling preferences stay local to this Mac alongside its display workspace assignments.",
+        AppSettingsKey.tilingMenuBarStyle.rawValue:
+            "Tiling preferences stay local to this Mac alongside its display workspace assignments.",
+        AppSettingsKey.tilingPhysicalDisplayOrder.rawValue:
+            "Display arrangement ordering belongs to this Mac's monitors.",
+        AppSettingsKey.tilingPauseOnBuiltinDisplay.rawValue:
+            "Hardware display topology preference belongs to this Mac.",
+        AppSettingsKey.tilingTrackpadSwipe.rawValue:
+            "Trackpad gesture preference belongs to this Mac's input devices.",
+        AppSettingsKey.tilingMouseFollowsFocus.rawValue:
+            "Pointer warping behavior is opted into on this Mac.",
+        AppSettingsKey.tilingFocusFollowsMouse.rawValue:
+            "Hover focus behavior is opted into on this Mac.",
+        AppSettingsKey.tilingRecentFocus.rawValue:
+            "Tiling preferences stay local to this Mac.",
+        AppSettingsKey.tilingOptionClickKeepVisible.rawValue:
+            "Event tap modification of Option-click is opted into on this Mac.",
+        AppSettingsKey.tilingFloatFollowsDisplay.rawValue:
+            "Tiling preferences stay local to this Mac.",
+        AppSettingsKey.tilingPortraitEdgeRows.rawValue:
+            "Portrait monitor docking preference belongs to this Mac's monitors.",
+        AppSettingsKey.tilingEmptyWorkspaceFocus.rawValue:
+            "Tiling preferences stay local to this Mac.",
+        AppSettingsKey.tilingScratchpadEnabled.rawValue:
+            "Scratchpad parking is opted into on this Mac.",
+        AppSettingsKey.tilingWindowOverlayEnabled.rawValue:
+            "Modifier-hold overlay is opted into on this Mac.",
+        AppSettingsKey.tilingCommandTabEnabled.rawValue:
+            "Intercepting Command+Tab is a local input capability an import must never grant.",
+        AppSettingsKey.tilingBaseModifier.rawValue:
+            "Shortcut modifier depends on this Mac's keyboard layout and preferences.",
         AppSettingsKey.dictationEnabled.rawValue:
             "Microphone capture is an opt-in capability on this Mac; a backup must not enable it.",
         AppSettingsKey.dictationMode.rawValue: "Dictation preferences stay local until backup supports them.",
@@ -106,6 +169,8 @@ enum SettingsBackupCoverage {
             + "something else there.",
         AppSettingsKey.extensionsEnabled.rawValue:
             "Doubles as consent to run third-party JavaScript; an import must not switch it on.",
+        AppSettingsKey.allowedDeepLinks.rawValue:
+            "Each entry lets a web page or app run a command unasked; an import must not grant that.",
         AppSettingsKey.palettePosition.rawValue:
             "Machine-local geometry: every entry names a display this Mac has, and no other one.",
         AppSettingsKey.paletteExpandedCenterDisplays.rawValue:
@@ -132,16 +197,6 @@ enum SettingsBackupCoverage {
             "Siri access is granted on this Mac and cannot be enabled by importing settings.",
         AppSettingsKey.siriShareNotes.rawValue:
             "Permission to expose authored notes to Siri is local to this Mac.",
-        AppSettingsKey.siriShareClips.rawValue:
-            "Permission to expose saved clips to Siri is local to this Mac.",
-        AppSettingsKey.siriShareAllClipCollections.rawValue:
-            "Permission to expose all clip collections belongs to this Mac.",
-        AppSettingsKey.siriClipCollections.rawValue:
-            "The selected Siri clip collections are a local access grant.",
-        AppSettingsKey.siriIndexClipBody.rawValue:
-            "Permission to index saved clip bodies belongs to this Mac.",
-        AppSettingsKey.siriShareRecordings.rawValue:
-            "Permission to expose recording transcripts to Siri is local to this Mac.",
         AppSettingsKey.aiConnections.rawValue:
             "AI connection metadata stays on the Mac with the Keychain credentials it describes.",
         AppSettingsKey.aiDefaultModel.rawValue:
@@ -150,6 +205,13 @@ enum SettingsBackupCoverage {
             "Whether prompts may reach a search engine is a choice each Mac makes for itself.",
         AppSettingsKey.aiChoices.rawValue:
             "Changes the instructions every turn carries, and no other AI setting travels.",
+        AppSettingsKey.aiExpandsReasoning.rawValue:
+            "How much of a reply a reader sees unasked is this Mac's own choice, and no other AI "
+            + "setting travels.",
+        AppSettingsKey.aiUsageMenuBar.rawValue:
+            "Reads the limits of commands signed in on this Mac, and no other AI setting travels.",
+        AppSettingsKey.aiUsageAlerts.rawValue:
+            "Accompanies the menu bar switch it serves, which stays on the Mac that set it.",
         AppSettingsKey.aiSystemPrompt.rawValue:
             "Standing instructions to a model are the one AI setting that changes every answer; an "
             + "import must not carry them onto another Mac unseen.",
@@ -203,6 +265,12 @@ enum SettingsBackupCoverage {
         AppSettingsKey.notesFolder.rawValue:
             "Names a folder on this Mac; the one a backup lands on may not have it.",
         AppSettingsKey.settingsFileEnabled.rawValue:
-            "Lets a file on this Mac change its settings; an import must not hand that to another."
+            "Lets a file on this Mac change its settings; an import must not hand that to another.",
+        AppSettingsKey.iCloudSyncEnabled.rawValue:
+            "Sends this Mac's data to iCloud; only the iCloud Sync pane may turn that on.",
+        AppSettingsKey.iCloudSyncDisabledCategories.rawValue:
+            "Which categories sync is each Mac's own choice, made in its iCloud Sync pane.",
+        AppSettingsKey.iCloudSyncOptedInCategories.rawValue:
+            "Which categories sync is each Mac's own choice, made in its iCloud Sync pane."
     ]
 }

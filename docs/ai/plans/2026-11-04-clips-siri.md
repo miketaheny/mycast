@@ -1,5 +1,7 @@
 # Mycast Clips Siri adaptation
 
+Status: Retired by the user’s November 4, 2026 request to remove launcher capture integrations. This document is historical.
+
 Date: 2026-11-04. Status: compatible local implementation completed; 27.3 SDK compilation, physical
 Siri acceptance and the new settings/review visual check remain pending. Evidence is recorded below.
 This task did not commit, publish or release changes.

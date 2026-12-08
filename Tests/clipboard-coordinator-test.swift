@@ -220,11 +220,17 @@ final class AppCore {
     var editedText: String? = "final selected"
     var onEdit: (() -> Void)?
     var messages: [String] = []
+    let cloudSyncCoordinator = CloudSyncCoordinator()
     func editClipboardText(_ text: String) async -> String? { onEdit?(); return editedText }
     func showMessage(_ text: String, tone: DialogTone = .neutral) { messages.append(text) }
     func showProgress(_ text: String) {}
     func applyClipboardTextSearch() {}
     func confirm(title: String, message: String, symbol: String, confirmTitle: String) async -> Bool { false }
+}
+
+@MainActor
+final class CloudSyncCoordinator {
+    var syncsClipboard = false
 }
 
 enum DialogTone { case neutral, danger }
@@ -250,7 +256,16 @@ final class ClipboardManager {
 }
 
 @MainActor
+final class PaletteQuickLookController {
+    var opened: [URL] = []
+    var closes = 0
+    func toggle(_ url: URL, title: String? = nil) { opened.append(url) }
+    func close() { closes += 1 }
+}
+
+@MainActor
 final class PaletteWindowController {
+    let quickLook = PaletteQuickLookController()
     var previousApp: NSRunningApplication? { nil }
     func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool { true }
 }

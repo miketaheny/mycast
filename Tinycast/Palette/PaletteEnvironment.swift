@@ -19,8 +19,6 @@ extension View {
             .environment(core.palette)
             .environment(core.appIndex)
             .environment(core.clipboardStore)
-            .environment(core.clipCoordinator)
-            .environment(core.clipIntelligence)
             .environment(core.siri)
             .environment(core.favorites)
             .environment(core.visibility)
@@ -42,6 +40,8 @@ extension View {
             .environment(core.extensions)
             .environment(core.calendarStore)
             .environment(core.meetingClock)
+            .environment(core.tilingStore)
+            .environment(core.tilingCoordinator)
             .motionScope()
     }
 }

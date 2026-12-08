@@ -191,7 +191,7 @@ struct PaletteNavigationTests {
         expect(commands.pop() && commands.mode == .launcher, "the command browser returns to root search")
 
         for mode: PaletteMode in [
-            .snippetEditor, .quicklinkEditor, .eventEditor, .customCommandEditor, .clipEditor
+            .snippetEditor, .quicklinkEditor, .eventEditor, .customCommandEditor
         ] {
             let switched = searchingLauncher()
             switched.push(mode: mode)

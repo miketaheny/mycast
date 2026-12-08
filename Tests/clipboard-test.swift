@@ -7,7 +7,8 @@ struct ClipboardTests {
     static var failures = 0
     static var passes = 0
 
-    static func main() throws {
+    static func main() async throws {
+        quickLookOffers()
         pinOrder()
         unpinRejoinsAsNewest()
         pasteLeavesPinsAlone()
@@ -26,10 +27,12 @@ struct ClipboardTests {
         typeFilterSplitsTheHistory()
         typeFilterJoinsTheSearchMemo()
         persistence()
+        deferredOpen()
         exportSeesPastTheMemoryWindow()
         importedImagesArriveOnce()
         imageCopiesLeaveWithTheirBlob()
         orphanedCopiesAreSweptOnLoad()
+        try await retiredImageCapturesStayRetired()
         multiFileCopyMakesOneRowEach()
         fileBatchesRespectTheMemoryWindow()
         referencedFilesOutliveTheirRows()
@@ -37,6 +40,8 @@ struct ClipboardTests {
         fileEntriesAreFoundByNameAndFolder()
         fileKindClassification()
         importedFilesArriveOncePerPath()
+        await syncedEntriesLandByTime()
+        unreadableDatabaseIsRebuilt()
         defaultActionChords()
         plainTextSkipsTheFile()
         offersTextExtraction()
@@ -46,6 +51,51 @@ struct ClipboardTests {
     }
 
     // MARK: - Cases
+
+    static func deferredOpen() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ClipboardStore(directory: directory, opensDatabase: false)
+        expect(
+            !FileManager.default.fileExists(atPath: directory.path),
+            "creating the Settings role's store leaves the database directory untouched")
+        store.open()
+        expect(
+            FileManager.default.fileExists(atPath: store.dbURL.path), "an explicit open creates the database")
+    }
+
+    static func retiredImageCapturesStayRetired() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("clipboard-capture-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ClipboardStore(directory: directory)
+        let data = Data("captured image".utf8)
+        let beforeClear = store.captureGeneration
+        store.clearAll()
+        store.addImage(data, sourceBundleID: nil, capture: beforeClear)
+        let beforeClose = store.captureGeneration
+        store.close()
+        store.open()
+        store.addImage(data, sourceBundleID: nil, capture: beforeClose)
+        expect(store.items.isEmpty, "a capture retired during conversion never reaches history")
+        let images = directory.appendingPathComponent("images")
+        let blobs = try FileManager.default.contentsOfDirectory(atPath: images.path)
+        expect(
+            blobs.isEmpty,
+            "a capture retired before its write leaves no blob")
+
+        store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
+        store.clearAll()
+        store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while store.items.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        expect(store.items.count == 1, "a fresh capture succeeds after retiring an in-flight write")
+        let reopened = ClipboardStore(directory: directory)
+        reopened.load()
+        expect(reopened.items.count == 1, "only the fresh capture is persisted")
+    }
 
     /// Pins stack in pin order, oldest pin first, regardless of how old the entries are.
     static func pinOrder() {
@@ -629,6 +679,41 @@ struct ClipboardTests {
         }
     }
 
+    /// Another Mac's entries sit among this Mac's by when they were copied, on disk too.
+    static func syncedEntriesLandByTime() async {
+        let dir = scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = ClipboardStore(directory: dir)
+        let now = Date()
+        store.importEntries([entry("old", at: now - 300), entry("new", at: now - 100)])
+        await store.applySynced(
+            [entry("middle", at: now - 200), entry("newest", at: now)], images: [:], removing: [])
+        expect(texts(store) == ["newest", "new", "middle", "old"], "arrivals interleave by time")
+
+        let reopened = ClipboardStore(directory: dir)
+        reopened.load()
+        expect(texts(reopened) == ["newest", "new", "middle", "old"], "and rowid order agrees")
+        reopened.addText("copied", sourceBundleID: nil)
+        expect(texts(reopened).first == "copied", "a later copy still leads")
+
+        let stamp = Date()
+        let middle = item(reopened, "middle")
+        await reopened.applySynced(
+            [middle.with(pinnedAt: stamp)], images: [:], removing: [item(reopened, "old").id])
+        expect(reopened.items.count == 4, "an update reuses its row and a removal takes one")
+        expect(item(reopened, "middle").isPinned, "the update pins the row it names")
+    }
+
+    /// A file it can't read is replaced, and flagged so iCloud Sync merges rather than deletes.
+    static func unreadableDatabaseIsRebuilt() {
+        let dir = scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try? Data("not a database".utf8).write(to: dir.appendingPathComponent("clipboard.sqlite3"))
+        let store = ClipboardStore(directory: dir)
+        expect(store.isOpen && store.wasRebuilt, "an unreadable file is rebuilt and flagged")
+        expect(!ClipboardStore(directory: dir).wasRebuilt, "a readable one is not")
+    }
+
     /// A backup reads the whole table, not `items` — which stops at the memory window.
     static func exportSeesPastTheMemoryWindow() {
         withStore { store, _ in
@@ -950,6 +1035,20 @@ struct ClipboardTests {
             exit(1)
         }
         return match
+    }
+
+    static func quickLookOffers() {
+        let cases: [(ClipboardItem, Bool, String)] = [
+            (ClipboardItem(imagePath: "/tmp/shot.png", sourceBundleID: nil), true, "an image"),
+            (ClipboardItem(filePath: "/Users/me/report.pdf", sourceBundleID: nil), true, "a PDF"),
+            (ClipboardItem(filePath: "/Users/me/clip.mov", sourceBundleID: nil), true, "a movie"),
+            (ClipboardItem(filePath: "/Users/me/archive.zip", sourceBundleID: nil), false, "an archive"),
+            (ClipboardItem(filePath: "/Users/me/Documents", sourceBundleID: nil), false, "a folder"),
+            (ClipboardItem(text: "/Users/me/report.pdf", sourceBundleID: nil), false, "a path as text"),
+        ]
+        for (item, expected, label) in cases {
+            expect(item.offersQuickLook == expected, "Quick Look offer for \(label)")
+        }
     }
 
     static func expect(_ condition: Bool, _ label: String) {

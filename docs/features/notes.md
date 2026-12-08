@@ -1,38 +1,16 @@
 # Notes
 
-System Siri entry points are documented in [Siri and App Intents](siri.md). Read-only discovery uses
-the current folder and live unsaved editor source without creating directories or selecting notes.
-Creating supplied/generated text returns the durable note document and destination separately from
-whether it became selected; revocation after saving cannot turn an existing file into a reported
-failed write. A recap creates a separate reviewable Markdown note through this same path.
-
-Recording start awaits microphone readiness, and stop awaits saved audio finalization before
-reporting completion. Transcription remains a separate processing state. Opening a recording
-revalidates permission after loading and before selection/presentation. AI generation freezes the
-resolved provider and preserves source/output provenance. PCC recording recaps, including Automatic,
-are currently unavailable after failed accuracy acceptance. The UI explains the gate and offers
-**Use On This Mac** as an explicit choice; existing local/other-provider behavior is preserved.
-Chunk/output budgets and context-overflow recovery are described in
-[the routing decision](../ai/decisions/2026-11-04-siri-pcc.md).
-
 Notes is an unlimited local collection of plain Markdown files in one persistent floating editor, which
 renders the Markdown in place. One window edits one active note at a time; a title-bar button opens the searchable switcher, and launcher
 commands and global shortcuts can show, search, or extend the collection.
 
-The same window also holds [recorded notes](#recorded-notes): microphone recording or audio import,
-local transcription, playback, and explicitly requested AI notes. Mycast's current Notes experience
-is the interface authority; Pensiv supplies the capability reference. The implementation and storage
-decision is recorded in [Recorded notes](../ai/decisions/recorded-notes.md). The
-[Siri AI 27.3 plan](../ai/plans/2026-11-04-recorded-notes-siri.md) adapts Pensiv's discovery,
-named-recording and reviewable-recap workflow to these services and this window.
-
 ## Invariants
 
 - **One regular, non-hidden `.md` file is one note.** Its filename without the extension is its title;
-  the source contains no frontmatter, embedded ID, or title field, and there is no database or sidecar
-  for Markdown notes. Recorded audio and its processing metadata live in a separate library.
-- **A note the user has not named shows its first line instead.** Only the names `create` claims yield
-  it, it is presentation and nothing else, and naming the note replaces it.
+  the source contains no frontmatter, embedded ID, or title field, and there is no database or sidecar.
+- **A note the user has not named shows its first line, then takes it as its filename.** Only the
+  names `create` claims yield it. Once that line ends, or the note is left, the file is renamed after
+  it, and from then on it is a named note like any other.
 - **The storage is the source.** The string in `NSTextView`, `NotesStore`, search, and the file are
   identical; rendering is attributes and drawing over that string, never a second string or an offset
   map.
@@ -48,7 +26,10 @@ named-recording and reviewable-recap workflow to these services and this window.
   collection navigation cannot abandon an in-memory draft.
 - **Tinycast is the only writer while editing.** There is no watcher or disk revision check: a save
   replaces the file with what is in the editor. Every show re-lists the folder and reloads the clean
-  active note; an unsaved draft is retained, including after a failed save.
+  active note; an unsaved draft is retained, including after a failed save. [iCloud
+  Sync](icloud-sync.md) writes a note another Mac changed only while the editor holds no unsaved
+  edit to it; one that does keeps its edit, which then uploads as the newer copy. A note deleted on
+  another Mac goes to the Trash.
 - **Search is on demand and unindexed.** An empty switcher query reads metadata plus the head of every
   unnamed note; a nonempty query reads bodies sequentially off-main and retains no collection-sized
   source cache.
@@ -56,16 +37,19 @@ named-recording and reviewable-recap workflow to these services and this window.
   commands are absent, and enabling alone does not enumerate or create the Notes directory.
 - **The collection may be empty.** Deleting the last note is allowed and creates no replacement; the
   window shows its empty state and Create Note still works from there.
-- **The editor's window height fits the note.** Every edit, note switch and bar toggle grows or
-  shrinks it between the 180pt floor and 860pt, or the screen's visible height; past that the editor
-  scrolls. The top edge holds until the bottom would leave the visible frame, then the window moves
-  up. A manually dragged height lasts until the next edit. The height is the sum of TextKit's layout
-  fragment heights, laid out from the top a paragraph at a time until it passes the tallest window: the
-  text view's frame never gets shorter than its clip view, and until the next draw the lines below an
-  edit keep their old origins, so neither the frame nor the last fragment's position can be read on
-  `didChange`.
+- **The window's height fits the note until the user sets one.** Every edit, note switch and bar
+  toggle grows or shrinks it between the 180pt floor and 860pt, or the screen's visible height; past
+  that the editor scrolls. The top edge holds until the bottom would leave the visible frame, then the
+  window moves up. A drag that changes the height stops fitting: the window keeps that height through
+  every edit and a relaunch, and **Fit Window to Note** joins the title bar's capsule until it is
+  pressed. A width-only drag leaves fitting on. `NotesCoordinator.fitsWindowToNote` is window state,
+  kept in `UserDefaults` beside the formatting bar's, never a setting. The height is the sum of
+  TextKit's layout fragment heights, laid out from the top a paragraph at a time until it passes the
+  tallest window: the text view's frame never gets shorter than its clip view, and until the next draw
+  the lines below an edit keep their old origins, so neither the frame nor the last fragment's
+  position can be read on `didChange`.
 - **The editor is a surface snippets expand into.** `NoteTextView` adopts `InjectableTextView`,
-  so a typed keyword — and the Snippets browser's ↵ — is written straight into the text storage
+  so a typed keyword (and the Snippets browser's ↵) is written straight into the text storage
   rather than posted as events at whichever app happens to be frontmost. Quick Actions also read and
   replace its selected text in process. Only AI Chat's composer adopts it too: see
   [snippets.md](snippets.md#text-delivery-and-pasteboard-safety).
@@ -90,26 +74,35 @@ files, and symbolic links are ignored.
 
 Create uses `Untitled.md`, then `Untitled 2.md`, and so on, and rename claims a free name by the same
 rule. `importNotes` claims one the same way, so a note restored from a backup lands beside the note it
-shares a title with rather than over it. Collisions with *another* note are case- and diacritic-insensitive, so `plán` beside `Plan`
+shares a title with rather than over it. Collisions with _another_ note are case- and diacritic-insensitive, so `plán` beside `Plan`
 becomes `plán 2.md`. A note never collides with itself: only an exact filename match is a no-op, which
 is what lets a rename change nothing but the case or the accents. The active filename is local UI state
 in UserDefaults and does not ride settings backups.
 
 ## Derived titles
 
-A note still carrying a name `create` claimed — `Untitled`, `Untitled 2`, … — shows the first line of
+A note still carrying a name `create` claimed (`Untitled`, `Untitled 2`, …) shows the first line of
 its source that carries visible text. `NoteTitle` owns that rule: blank, rule and fence lines are
 skipped, block and inline Markdown markers are dropped whether or not rendering is on, and the line is
 capped to 120 characters so no row or title bar has to carry a paragraph. `NoteSummary.title` remains the filename; `displayTitle` is what every
-surface renders — switcher rows and their VoiceOver labels, the Trash confirmation, the window title,
+surface renders: switcher rows and their VoiceOver labels, the Trash confirmation, the window title,
 and the title band of `NoteSearch`, so a fuzzy query reaches a note nobody has named.
 An empty unnamed note displays a localized Untitled label, preserving its filename and numeric suffix.
 
 `list()` reads at most 4 KB of each unnamed note to derive it, and a named note costs nothing beyond
 the enumeration it already pays for. The **active** note derives from the live draft rather than the
 last listing, so its window title follows the first line as it is typed while its switcher row catches
-up on the next autosave. Renaming edits the filename, so the rename field starts from `title`: a
-derived line stands in for a name, and is never one.
+up on the next autosave. Renaming edits the filename, so the rename field starts from `title`.
+
+**The first line becomes the filename.** `NoteTitle.fileName` turns the derived line into a name: `/`
+and `:` become `-`, leading dots and spaces go, and it is cut to 200 UTF-8 bytes so a suffix and a
+`(This Mac)` set-aside still fit the volume's 255-byte limit. A line that still reads as a claimed
+name (`Untitled 3`) names nothing. `NotesStore` renames in two places, both as its `saveTask` so no
+write can reach the old filename mid-move: after an autosave once a line break ends the title line,
+and on `flush(settlingTitle:)`, which hiding, switching, creating, relocating, disabling and quitting
+call, for a one-line note. The rename claims a free name by the usual rule, so a second
+`Groceries` becomes `Groceries 2.md`. It happens once: editing the first line of a note that already
+has a name leaves the filename alone, and the switcher's Rename still changes it.
 
 `NotesRepository` owns list, create, load, save, rename, Trash, and search reads. Every
 URL is validated as an immediate child of the injected directory. It lives in `Service/` because it
@@ -117,21 +110,18 @@ performs filesystem effects; `NotesStore` drives its blocking work from detached
 
 ## Ownership and enablement
 
-`AppCore` owns `NotesStore` and lazily constructs `NotesCoordinator` and `NoteRecordingCoordinator`.
-The recording coordinator owns capture, playback, processing and recording-library state, and borrows
-the same `DictationModelStore` as dictation. Views receive their coordinators through `@Environment`;
-they never receive `AppCore` or mutate the stores.
+`AppCore` owns `NotesStore` and lazily constructs `NotesCoordinator`. `NotesView` receives only the
+coordinator through `@Environment`; it never receives `AppCore` or mutates the store.
 
 Settings > Notes owns `AppSettings.notesEnabled`, which is false when absent. The pane lists **Show
 Notes**, **Create Note**, and **Search Notes** from `CommandCatalog`, so it can still render them while
 `AppIndex` omits them. It is their only pane: `SettingsTab.ownedCommands` names the three, which takes
-them out of Settings > Commands and out of reach of `Enable Commands` — Notes' own switch is the one
+them out of Settings > Commands and out of reach of `Enable Commands`; Notes' own switch is the one
 that decides they exist.
 
 `AppCore` observes enablement and calls `NotesCoordinator.applyEnabled()`. Disabling hides the panel,
-invalidates pending presentation work, cancels search and recording processing, finalizes active audio,
-flushes the draft, and removes the commands. A failed flush retains the draft for retry. Shutdown
-awaits recording finalization before the shared transcription helper is stopped.
+invalidates pending presentation work, cancels search, flushes the draft, and removes the commands. A
+failed flush retains the draft for retry.
 
 ## Commands, switcher, and window
 
@@ -140,17 +130,15 @@ awaits recording finalization before the shared transcription helper is stopped.
 - **Search Notes** shows the same panel with the switcher open and its search field focused.
 
 Settings > Notes > **Show in Menu Bar** is `AppSettings.notesShowsInMenuBar`, off when absent and
-carried by settings backups. While Notes is on and either this preference or microphone capture is
-active, `NotesCoordinator` owns a
+carried by settings backups. While it and Notes are both on, `NotesCoordinator` owns a
 `NotesMenuBarController`: a click on its status item is Show Notes, and a right-, Control- or
-Option-click opens a menu of Create Note and Search Notes, plus Stop Recording during capture.
-Turning Notes off removes the item; turning the preference off leaves it present only until active
-capture ends.
+Option-click opens a menu of Create Note and Search Notes. Turning either setting off removes the
+status item rather than hiding it.
 
 Command-N creates, Command-P opens or refocuses the switcher, Command-O opens the Notes folder, and
 Command-F opens AppKit's find bar in the active note. Escape closes the find bar or switcher before
 hiding; Command-W and the red traffic light both hide directly. Hiding
-restores the prior external application or Tinycast window and flushes without delaying the order-out —
+restores the prior external application or Tinycast window and flushes without delaying the order-out,
 but only while that app is still the frontmost one, so closing a window the user has already left behind
 leaves them in whatever app they moved to.
 Command-Q is bound to nothing app-wide, so no chord over Notes can quit Tinycast.
@@ -160,133 +148,14 @@ Both windows are one `NotesPanel`, a non-activating floating panel that owns the
 claims ⌘N, ⌘P, ⌘O, ⌘F and ⌘W, and the switcher reads ⌘N plus ⌘W and ⌘P as dismissals.
 
 AppKit draws the note window's chrome. Its 52-point title bar holds the traffic lights, the centred
-active title, and one frosted capsule of Create, Browse, Recordings, and Open Folder. The title is drawn, not
+active title, and one frosted capsule of Create, Browse, and Open Folder, led by Fit Window to Note
+while a dragged height holds. The title is drawn, not
 native, so it centres on the window; it is not hit-testable, so dragging it moves the window.
 The yellow and green traffic lights are disabled; double-clicking the free title bar moves the
 unchanged window to the top-right of its current screen's visible area.
 
-## Recorded notes
-
-The waveform button opens Recordings inside the existing Notes panel. Opening the library does not
-request microphone permission or begin capture. The recording surface requests a 480-point window
-height, clamped to the visible screen; returning to the editor restores its content-fitting behavior.
-Back or Escape goes from a recording to the library, then to the editor. Closing or hiding Notes stops
-playback but leaves recording and processing running. Use **Stop Recording** to finish capture;
-disabling Notes or quitting also finalizes it. The title-bar glyph changes while a recording is active.
-During capture the existing Notes menu-bar item is present even if **Show in Menu Bar** is off, with a
-recording glyph and a **Stop Recording** menu action. Once capture ends, the preference controls its
-presence again.
-
-The library retains title, date, duration and status metadata in memory and searches titles only.
-Selecting a recording loads its transcript, summary and personal-note snapshot off-main, replacing
-the previous selected detail. It does not retain every recording's text or build a body-search index.
-
-### Capture, transcription, and generation
-
-1. Choose **New Recording** to record the microphone selected in Dictation Settings. Access is
-   requested only from this action. System audio is not captured. The global Dictation switch and
-   Accessibility permission are not prerequisites for recorded notes.
-2. **Import Recording** accepts an audio file through the native file picker. It decodes with
-   AVFoundation and writes a separate normalized copy; the source file is unchanged.
-3. Stop or finish importing to save the audio. If the selected dictation model is installed and the
-   shared worker is idle, transcription starts automatically. Otherwise the recording stays available:
-   use **Dictation Settings** to install/select a model, then choose **Transcribe**. Busy, missing-model,
-   and processing failures are reported without deleting the recording.
-4. Choose **Generate AI Notes** after a transcript exists. AI must be enabled and its default route
-   selected in AI Settings; the route label opens those settings. Apple Intelligence stays on device;
-   another selected provider receives transcript text and, only when **Include the open note** is
-   checked, a snapshot of the current Markdown draft. Audio is never sent to the provider. No automatic
-   provider fallback, web search, or tools are used.
-5. Review **Transcript** or **AI Notes**, play/pause or seek the audio, or use **Open as Note** to create
-   a new Markdown file containing the current summary, its included personal notes, and the transcript.
-   The existing draft is flushed first and remains separate. If the destination or editor changes
-   while the generated file is being written, the result cannot replace the new draft. A successfully
-   written result can remain in the collection without switching the editor. Repeated exports claim
-   distinct filenames, using the existing collision rules.
-
-`NoteAudioCapture` writes mono 16 kHz Float32 CAF on its capture queue. It has no five-minute limit and
-does not retain the entire recording in memory. `NoteAudioReader` imports with bounded buffers and
-reads at most 60 seconds at a time off-main. Transcription currently sends consecutive, nonoverlapping
-60-second segments through the shared local helper and joins their completed text. Segment boundaries
-can divide words; real-audio boundary quality has not been verified. Model and language are captured
-for the operation. Another dictation request can make the shared worker busy; retry is manual.
-
-Generation uses the existing provider layer with content-transformation guardrails. Its prompts ask
-for grounded Summary, Key points, Decisions, and Action items, omitting unsupported decisions or
-commitments and using the source language. These are model instructions, not a factual guarantee.
-`NoteGenerationPolicy` accepts at most 192,000 UTF-8 bytes of transcript plus personal notes, divides
-source into at most 3,000-byte excerpts, and caps a generation at 128 provider requests. Evidence is
-reduced across further passes when needed; each response is capped at 16,384 UTF-8 bytes. A provider
-stream must finish normally and return nonempty text. Tool/search events, oversized responses, a
-failure to reduce, or the request limit fail the operation rather than publishing a partial summary.
-
-Progress shows the current transcription segment or completed/planned generation requests; generation's
-planned count can grow when another reduction pass is needed. Neither is a time estimate. Partial
-transcript segments and intermediate AI evidence are not persisted. Cancellation retains the audio
-and any previous complete transcript/summary, with a retry message. Cancel is unavailable during
-audio finalization. Turning AI off or changing provider configuration cancels generation; changing
-Notes enablement or quitting cancels processing and finalizes capture.
-
-Successful generation stores the exact transcript and optional personal-note snapshot used with the
-summary. Re-transcription keeps the old summary, but a changed transcript marks it **Previous version**;
-**Open as Note** includes the summary only when its saved transcript matches the current transcript.
-The selected generation route is stored alongside that input provenance. Editing a Markdown export does not modify
-the recording, and changing the open draft does not rewrite an already generated summary.
-
-### Recording storage and recovery
-
-Recordings are independent of the customizable Markdown Notes Folder:
-
-```text
-~/Library/Application Support/<bundle-id>/NoteRecordings/
-  <lowercase-uuid>/
-    audio.caf
-    recording.json
-```
-
-The manifest contains identity, title, creation time, duration, state, last failure, transcript,
-summary, the summary's transcript snapshot, and included personal notes. The repository validates
-UUID identity, finite timestamps/durations, directory/file boundaries and symbolic links. Metadata
-writes are atomic; manifests over 16 MiB are rejected. Failed imports may leave an error record without
-audio, while failed capture preserves whatever audio was written. Imports use a temporary CAF and
-publish it only on success. No retention timer deletes recordings.
-
-On the first library load after relaunch, a saved `recording`, `transcribing`, or `generating` state is
-marked for retry while completed text and audio are retained. This does not resume recording or AI
-work, validate every audio sample, or recover unsaved intermediate results. CAF was verified readable
-before normal finalization with a synthetic fixture; abrupt termination and power-loss recovery have
-not been exercised. Corrupt library metadata is reported, not silently replaced with an empty library.
-Failed metadata saves remain pending in memory and are retried during orderly shutdown; this is not a
-guarantee that a disk failure can be recovered before quit.
-
-**Move to Trash** confirms and trashes the whole UUID directory. Deleting an exported Markdown note
-does not delete its recording, and deleting a recording does not remove exported notes. **Show Recording
-in Finder** reveals the saved audio.
-
-Recordings are not included in `.tinycast` exports, settings backups, or the opt-in settings mirror.
-The Notes backup category still carries Markdown files only. For a manual backup, quit Mycast and copy
-the complete `NoteRecordings` directory, retaining `recording.json` and `audio.caf` together. Restore
-only while the same app channel is stopped, retain its existing directory first, and restore the
-complete saved directory to that channel's path. Reopen Recordings and verify transcript, summary and
-playback. This restore procedure is source-derived and has not been exercised; no backup schedule or
-recovery-time guarantee is supplied by this feature.
-
-### Recorded-note acceptance coverage
-
-These IDs describe the implemented scope, not a separate full-repository requirements migration.
-
-| ID | User outcome and boundary | Verification |
-| --- | --- | --- |
-| REC-01 | Explicit microphone capture or import retains local audio independent of Markdown notes | `note-audio-test`, `note-recording-test`; live microphone acceptance pending |
-| REC-02 | A saved recording can be retried through the existing selected local dictation model | Reader/model integration inspected; real recorded-note inference pending |
-| REC-03 | Explicit AI generation uses only supplied text and the selected provider; complete results retain their input snapshot | `note-generation-test`, `note-recording-test`; [PCC evaluation](../ai/evaluations/2026-11-04-pcc-recaps.md) failed acceptance, so PCC recaps remain unavailable |
-| REC-04 | Opening generated content creates a separate Markdown note and preserves newer drafts/cancellation | `notes-test` |
-| REC-05 | Interrupted work retains completed data; Trash and manual backup keep audio and metadata together | `note-recording-test`; abrupt termination and manual restore pending |
-
-## Note switcher
-
 The switcher is a borderless child window centred on its host and hung below the title bar, not an
-in-window screen — a note window may be 180pt tall, and the list must not be. It carries the same glass
+in-window screen: a note window may be 180pt tall, and the list must not be. It carries the same glass
 surface as a `PopoverMenu`, and its 240-point height is a ceiling rather than a size: the list reports
 its own height and the window shrinks to it with the top edge pinned. It travels with its host, dismisses
 like a popover when it resigns key, and closes outright when the last note goes. An empty query lists
@@ -354,6 +223,18 @@ and quote lines hang their source marker left of the content indent, so text sta
 line had it. Empty list items keep body-sized invisible markers so their line height does not collapse.
 Other caret lines are raw, keeping the caret out of hidden text.
 
+**A caret never rests inside syntax its line hides.** Every position in a hidden marker draws at the
+same spot, so a click before an item's first letter could land before its `- ` and typing would split
+the item (`like- this`). `NoteRevealPolicy.restingCaret` moves a caret proposed there to the content
+start. Only a character step back (←, or → in right-to-left text) from the content start crosses the
+marker to the end of the line above's content, before its terminator even when that is CRLF;
+`NoteTextView.isSteppingByCharacter` tells that step apart from a second click on the same spot, which
+proposes the same position. A caret inside a hidden inline
+delimiter (`**`, a backtick, a link's `](url)`) moves to the formatted text's side of it. A bullet hides
+its marker even on the caret line, so `hidesMarker` is the one rule the styler and the caret share. The
+renderer applies the rule to every selection change, clicks and keys alike, but only while its parse is
+current, never to a caret AppKit moves mid-edit.
+
 ### Block drawing
 
 `NoteLayoutFragmentProvider` is the text layout manager's delegate. A paragraph whose first character
@@ -388,17 +269,17 @@ reaches autosave.
   last glyph, which places the caret. Only `http`, `https` and `mailto` open. A revealed line carries
   no link attribute, so its URL is edited as text.
 
-| Shortcut | Does |
-| --- | --- |
-| ⌘Z, ⇧⌘Z | undo, redo |
-| ⌘B, ⌘I, ⌘E | bold, italic, inline code |
-| ⇧⌘X | strikethrough |
-| ⌥⌘C | code block |
-| ⇧⌘B | quote |
-| ⌘K | link |
+| Shortcut      | Does                        |
+| ------------- | --------------------------- |
+| ⌘Z, ⇧⌘Z       | undo, redo                  |
+| ⌘B, ⌘I, ⌘E    | bold, italic, inline code   |
+| ⇧⌘X           | strikethrough               |
+| ⌥⌘C           | code block                  |
+| ⇧⌘B           | quote                       |
+| ⌘K            | link                        |
 | ⇧⌘7, ⇧⌘8, ⇧⌘9 | numbered, bullet, task list |
-| ⌥⌘1, ⌥⌘2, ⌥⌘3 | heading 1, 2, 3 |
-| ⌥⌘0 | plain paragraph |
+| ⌥⌘1, ⌥⌘2, ⌥⌘3 | heading 1, 2, 3             |
+| ⌥⌘0           | plain paragraph             |
 
 Digits match by key code. The text view sees these chords before `NotesPanel` claims its own, and none
 collide. In a note, ⌘E replaces AppKit's Use Selection for Find.
@@ -407,7 +288,7 @@ AppKit still owns typing, selection, Cut, Copy, Paste, Select All, Find, marked 
 characters and undo grouping. The editor handles ⌘Z and ⇧⌘Z while focused, including in the
 non-activating panel and with rendering off. Its native undo manager holds one linear history in
 memory; editing after undo discards redo. The coordinator observes undo and redo completion with
-main-actor notifications, so both reach autosave, rendering, formatting and the character count.
+main-actor notifications, so both reach autosave, rendering, formatting and the counts.
 Copy yields raw Markdown and VoiceOver reads the source. Changing the note
 identity or editor epoch reinstalls and restyles the string and clears the previous document's undo
 history. Snippets expand through `insertText` and are styled like typed text. The empty-note placeholder
@@ -416,19 +297,19 @@ is drawn in the text view, so opening the find bar moves it with the editor cont
 ### The formatting bar
 
 While Render Markdown and Show Formatting Bar are both on, the band under the editor holds the
-character count at its leading edge and the formatting bar at its trailing edge. The bar is
+word and character counts at its leading edge and the formatting bar at its trailing edge. The bar is
 `NoteFormattingBar`, a frosted capsule in the title bar's recipe. It starts collapsed to one round
 `paintbrush` button; ⌥⌘T or a click expands it, and the buttons slide out from behind that button:
 a heading menu, Bold, Italic, Strikethrough, Inline Code and Link, then Code Block and Quote, then
 Numbered, Bullet and Task List. Hovering a button shows its name and shortcut. Each button is a
-28-point square, so the whole row fits the smallest window. The count hides when the row leaves it no
+28-point square, so the whole row fits the smallest window. The counts hide when the row leaves them no
 lane, and the band never widens the note.
 
 Expanded or collapsed is window state, not a preference: `AppCore` reads and writes it under
 `notesFormattingBarExpanded` in `UserDefaults` and hands it to `NotesCoordinator`, the way it hands
 the store the active note's filename. It is deliberately not an `AppSettings` key, so no settings
-backup carries it. With Show Formatting Bar off there is no round button at all and the count returns
-to its own footer.
+backup carries it. With Show Formatting Bar off there is no round button at all and the counts return
+to their own footer.
 
 `NoteEditorView` reports `NoteMarkdownEditing.formatting(source:selection:markdown:)` on every
 install, edit and selection change, and `NotesCoordinator` publishes it only when it changed. That
@@ -454,9 +335,12 @@ carried by settings backups. It only takes effect while Render Markdown is on, a
 otherwise.
 
 An empty note shows a `Start writing…` placeholder aligned to the 16-point text container inset. The
-character count comes straight off `NSTextStorage.length` and sits in a footer under the editor, or at
-the leading end of the formatting bar's band while the bar shows. Both belong to the editor surface,
-so neither appears when no note is active.
+character count comes straight off `NSTextStorage.length`. The word count is `NoteWordCount`: ICU word
+boundaries over the source, so Markdown markers and punctuation are not words and text without spaces
+still splits into words. It costs a pass over the whole note, so `NotesCoordinator` runs it off-main
+after every report and applies only the result for the current editor input. Both counts sit in a
+footer under the editor, or at the leading end of the formatting bar's band while the bar shows. Both
+belong to the editor surface, so neither appears when no note is active.
 
 ## Autosave
 
@@ -466,7 +350,7 @@ flush before loading another source. Termination awaits that flush before the ap
 vetoes the quit.
 
 **A save overwrites whatever is on disk.** There is no watcher, no revision comparison and no conflict
-state: editing the *active* note in another app while Tinycast has it open loses that edit the next time
+state: editing the _active_ note in another app while Tinycast has it open loses that edit the next time
 the debounce fires. Open Notes Folder (⌘O) invites exactly that, and this is the accepted trade for a
 feature whose whole job is one local editor. Showing the window re-lists the folder and reloads the
 active note if it is clean, waiting for an in-flight save first. An unsaved draft, including one whose
@@ -476,31 +360,11 @@ file was removed, loading chooses a remaining note, or the empty state when none
 
 ## Verification
 
-`Tests/notes-test.swift` compiles the shipped Notes models, `NotesRepository` and `NotesStore` with the real fuzzy
+`Tests/notes-test.swift` compiles the shipped Notes model and service sources with the real fuzzy
 matcher. It covers repository safety, unique-name claiming, derived titles, search, selection,
 autosave, external reloads, draft preservation, empty collections, switcher interaction, and
-cancellation, plus the Markdown parser, every edit plan, the formatting each selection reports and the
-reveal policy. Recorded-note export cases cover complete initial content, filename collisions, early
-and late cancellation, a rejected apply, new edits at the mutation boundary, and folder changes.
-
-`Tests/note-audio-test.swift` uses a 135-second synthetic stereo file to check bounded conversion,
-seeking, complete segment coverage, short tails, invalid input, cancellation, destination preservation,
-and CAF readability before finalization; it never requests microphone access.
-`Tests/note-recording-test.swift` checks manifest persistence, input provenance, interrupted-state
-recovery, metadata listing, path safety and Trash using private files.
-`Tests/note-recording-coordinator-test.swift` compiles the shipped coordinator against fixture capture,
-model and provider boundaries to check canceled startup, finalization, partial capture, failed
-re-transcription, cancellation, provenance and stale selection loads without using a microphone or model.
-`Tests/note-generation-test.swift` uses fixture
-providers to check chunk/reduction limits, grounding requests, cancellation and incomplete or oversized
-responses without sending content to a real provider.
-
-On 2026-11-04 these focused harnesses passed against the uncommitted recorded-notes change based on
-`cc96c2dccaaaa78aafd642e33c840f1710af0032`. Offscreen fixture renders also checked the 440-point layout
-in English, German and Russian, including long labels and the two-row action footer. They do not
-establish real microphone capture, model accuracy, AI-note quality, live glass compositing,
-accessibility acceptance, crash recovery or backup restoration. The complete build/lint/suite
-requirements and the remaining recorded-note manual sweep are in [testing.md](../testing.md).
+cancellation, plus the Markdown parser, every edit plan, the formatting each selection reports, the
+reveal policy, the word count and naming an unnamed note's file from its first line.
 
 `Tests/notes-editor-test.swift` uses real TextKit 2 and AppKit undo objects. It runs the native
 Cut/Copy/Paste, the native find bar, Unicode and marked-text cases with rendering off and on, and covers
@@ -512,3 +376,9 @@ pasting a URL, and the formatting reports and `format(_:)` the formatting bar us
 moves on a 100,000-character note; its budget is in `docs/testing.md`. Window chrome is not automated:
 the Notes manual sweep in `docs/testing.md` covers commands, shortcuts, switcher, focus restoration,
 Finder, Trash recovery, and accessibility.
+
+## Siri access
+
+Opt-in Siri access supports finding, opening, creating and summarizing Markdown notes.
+See [Siri](siri.md) for consent and source-validation rules. The added meeting-recording
+workflow has been removed; ordinary dictation remains separate.

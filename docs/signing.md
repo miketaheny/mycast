@@ -13,7 +13,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
   -derivedDataPath build/DerivedData build
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   node Scripts/check-apple-intelligence.mjs \
-  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode signing
+  build/DerivedData/Build/Products/AppleDevelopment/Pensiv.app --mode signing
 ```
 
 The main app target selects `Mycast Dev PCC Development` through `MYCAST_DEVELOPMENT_PROFILE` and uses
@@ -40,7 +40,7 @@ Debug and Release keep their existing entitlements. Verify the resulting artifac
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   node Scripts/check-apple-intelligence.mjs \
-  build/DerivedData/Build/Products/AppleDevelopment/Mycast.app --mode pcc
+  build/DerivedData/Build/Products/AppleDevelopment/Pensiv.app --mode pcc
 ```
 
 This checks the bundle, certificate, profile, device, SDK, runtime, and entitlement. It does not make a
@@ -66,7 +66,7 @@ DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer xcodebuild \
   -derivedDataPath build/SiriPreview MYCAST_SIRI_PREVIEW=SIRI_AI_PREVIEW build
 DEVELOPER_DIR=/Applications/Xcode-27.3.app/Contents/Developer \
   node Scripts/check-apple-intelligence.mjs \
-  build/SiriPreview/Build/Products/AppleDevelopment/Mycast.app --mode all
+  build/SiriPreview/Build/Products/AppleDevelopment/Pensiv.app --mode all
 ```
 
 The November 4 preview build passed these checks. Its extracted metadata contains 23 tool intents

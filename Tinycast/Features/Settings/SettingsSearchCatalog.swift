@@ -106,8 +106,8 @@ enum SettingsSearchCatalog {
     // Pane order, then section order within a pane, so this reads as a table of contents.
 
     static let entries: [SettingsSearchEntry] =
-        general + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
+        general + iCloudSync + applications + systemSettings + systemActions + commands + quicklinks
+        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement + tiling
         + navigation + notes + calendar + emoji + ai + quickActions + dictation + extensions + permissions
         + backup + about
 
@@ -115,13 +115,11 @@ enum SettingsSearchCatalog {
         .init(pane: .general, keywords: ["preferences", "settings"]),
         .init(.generalSiri, "Enable Siri and Shortcuts", keywords: ["apple intelligence", "intents", "voice"]),
         .init(.generalSiri, "Share notes", keywords: ["siri", "spotlight", "privacy"]),
-        .init(.generalSiri, "Share saved clips", keywords: ["siri", "spotlight", "privacy"]),
-        .init(.generalSiri, "Share recording transcripts", keywords: ["siri", "spotlight", "privacy"]),
         .init(
             .generalGlobalShortcuts, "Show Launcher",
             keywords: ["hotkey", "shortcut", "summon", "palette"]),
         .init(
-            .generalSpotlight, "Use Mycast with ⌘Space",
+            .generalSpotlight, "Use My Launcher with ⌘Space",
             keywords: ["spotlight", "command space", "cmd space", "default launcher", "replace", "setup"]),
         .init(
             .generalSpotlight, "Restore Spotlight",
@@ -151,8 +149,14 @@ enum SettingsSearchCatalog {
             .generalGeneral, "Auto-switch input source",
             keywords: ["keyboard", "layout", "language", "abc"]),
         .init(
+            .generalGeneral, "Welcome guide",
+            keywords: ["onboarding", "welcome", "setup", "first run", "intro", "tour"]),
+        .init(
             .generalAppearance, "Appearance",
             keywords: ["dark", "light", "mode", "theme"]),
+        .init(
+            .generalAppearance, "Icon style",
+            keywords: ["icons", "colorful", "clear", "tinted", "dark", "widget", "theme"]),
         .init(
             .generalAppearance, "Show animations",
             keywords: ["motion", "transitions", "reduce motion", "effects", "instant"]),
@@ -194,7 +198,10 @@ enum SettingsSearchCatalog {
             keywords: ["fuzzy", "strict", "loose", "matching", "typo", "root search"]),
         .init(
             .generalSearch, "Learned ranking",
-            keywords: ["reset", "history", "order", "privacy"])
+            keywords: ["reset", "history", "order", "privacy"]),
+        .init(
+            group: .generalDeepLinks, "Deeplinks",
+            keywords: ["link", "url", "tinycast://", "allow", "karabiner", "shortcuts", "automation"])
     ]
 
     private static let applications: [SettingsSearchEntry] = [
@@ -307,7 +314,12 @@ enum SettingsSearchCatalog {
         .init(.aiDefault, "Reasoning effort", keywords: ["thinking", "effort", "deepseek"]),
         .init(.aiChat, "Web search", keywords: ["browse", "internet"]),
         .init(.aiChat, "Suggested replies", keywords: ["choices", "chips", "follow-up", "buttons"]),
+        .init(.aiChat, "Expand thinking", keywords: ["reasoning", "thoughts", "collapse", "fold", "unfold"]),
         .init(.aiChat, "Tool call rounds", keywords: ["mcp", "tools", "limit", "loop", "agent", "unlimited"]),
+        .init(
+            .aiUsage, "Show usage in menu bar",
+            keywords: ["limits", "rate limit", "quota", "claude", "chatgpt", "codex", "status item"]),
+        .init(.aiUsage, "Usage alerts", keywords: ["limits", "notify", "warning", "reset"]),
         .init(
             .aiConversations, "Opens to",
             keywords: ["new chat", "last", "summon", "resume", "window", "quick ai"]),
@@ -320,6 +332,12 @@ enum SettingsSearchCatalog {
         .init(
             .aiSystemPrompt, "Send a system prompt",
             keywords: ["instructions", "persona"]),
+        .init(
+            group: .aiChatPresets, "Chat Presets",
+            keywords: ["persona", "instructions", "system prompt"]),
+        .init(
+            .aiChatPresets, "Add Chat Preset",
+            keywords: ["new", "persona", "instructions", "system prompt"]),
         .init(
             .aiMCPServers, "Enable MCP servers",
             keywords: ["tools", "model context protocol"]),
@@ -388,6 +406,9 @@ enum SettingsSearchCatalog {
             group: .fileSearchSearchScopes, "Search Scopes",
             keywords: ["folders", "locations", "home", "whole disk", "add folder"]),
         .init(
+            .fileSearchSearchScopes, "Include hidden files",
+            keywords: ["dotfiles", "dot folders", "invisible"]),
+        .init(
             group: .fileSearchIgnorePatterns, "Ignore Patterns",
             keywords: ["exclude", "glob", "node_modules", "skip", "ignore folder"])
     ]
@@ -421,6 +442,9 @@ enum SettingsSearchCatalog {
         .init(
             .snippetsSnippets, "Enable snippets",
             keywords: ["expansion", "keystrokes", "accessibility"]),
+        .init(
+            .snippetsSnippets, "Default action",
+            keywords: ["enter", "return", "paste", "copy", "primary"]),
         .init(
             group: .snippetsCommands, "Snippet commands",
             keywords: ["shortcut", "hotkey", "launcher", "browser"]),
@@ -461,8 +485,17 @@ enum SettingsSearchCatalog {
             .windowManagementOptions, "Cycling",
             keywords: ["repeat", "thirds", "halves", "displays", "monitor", "screens"]),
         .init(
+            .windowManagementOptions, "Remember window positions",
+            keywords: ["automatic", "restore", "display", "monitor", "size", "placement", "reconnect"]),
+        .init(
             .windowManagementOptions, "Gap between windows",
             keywords: ["padding", "spacing", "margin", "points"]),
+        .init(
+            .windowManagementOptions, "Wrap around displays",
+            keywords: ["next display", "previous display", "monitor", "screens", "loop"]),
+        .init(
+            .windowManagementOptions, "Keep aspect ratio",
+            keywords: ["next display", "previous display", "monitor", "scale", "resize"]),
         .init(
             .windowManagementOptions, "Shortcut preset",
             keywords: ["rectangle", "magnet", "spectacle", "defaults", "import", "shortcuts"]),
@@ -487,7 +520,7 @@ enum SettingsSearchCatalog {
             .windowManagementLayouts, "New Layout",
             keywords: ["add", "create", "arrangement", "preset"]),
         .init(
-            .windowManagementLayouts, "Create Layout from Current Windows",
+            .windowManagementLayouts, "Save Current Layout…",
             keywords: ["capture", "snapshot", "current", "save arrangement"]),
         .init(
             group: .windowManagementRooms, "Rooms",
@@ -507,6 +540,102 @@ enum SettingsSearchCatalog {
         .init(
             .windowManagementCustomSizes, "New Custom Size",
             keywords: ["add", "create", "resize", "window size"])
+    ]
+
+    private static let tiling: [SettingsSearchEntry] = [
+        .init(
+            pane: .tiling,
+            keywords: ["spaceman", "tiling", "workspaces", "bsp", "dwindle", "columns", "scratchpad"]),
+        .init(
+            .tilingTiling, "Enable automatic tiling & workspaces",
+            keywords: ["spaceman", "tiling", "workspaces", "accessibility", "auto"]),
+        .init(
+            .tilingTiling, "Status",
+            keywords: ["pause", "resume", "arrange", "setup"]),
+        .init(
+            .tilingLayout, "New window layout",
+            keywords: ["dwindle", "columns", "split", "bsp"]),
+        .init(
+            .tilingLayout, "Inner gap",
+            keywords: ["gaps", "padding", "spacing", "tiles"]),
+        .init(
+            .tilingLayout, "Screen edge padding",
+            keywords: ["outer", "gaps", "margin", "padding", "top", "bottom", "left", "right"]),
+        .init(
+            .tilingLayout, "Single-window max width",
+            keywords: ["ultrawide", "wide", "center", "width", "cap"]),
+        .init(
+            .tilingLayout, "Single-window max height",
+            keywords: ["tall", "center", "height", "cap"]),
+        .init(
+            .tilingSurfaces, "Workspace HUD",
+            keywords: ["capsule", "icons", "layouts", "overlay", "switcher"]),
+        .init(
+            .tilingSurfaces, "HUD position",
+            keywords: ["top", "bottom", "capsule", "hud"]),
+        .init(
+            .tilingSurfaces, "Menu bar indicator",
+            keywords: ["menubar", "status item", "full", "compact", "hide"]),
+        .init(
+            .tilingSurfaces, "Physical display order",
+            keywords: ["monitors", "portrait", "left", "right", "displays"]),
+        .init(
+            .tilingSurfaces, "Window overlay card",
+            keywords: ["dim", "option shift", "quick actions", "pin", "float", "swap"]),
+        .init(
+            .tilingSurfaces, "Use visual workspace switcher for ⌘Tab",
+            keywords: ["command tab", "cmd tab", "desk switcher", "orbs", "mru"]),
+        .init(
+            .tilingInteractions, "Pause on built-in display",
+            keywords: ["laptop", "external monitor", "auto pause", "clamshell"]),
+        .init(
+            .tilingInteractions, "Trackpad workspace swipe",
+            keywords: ["three finger", "four finger", "gesture", "natural scrolling"]),
+        .init(
+            .tilingInteractions, "Mouse follows focus",
+            keywords: ["cursor", "warp", "pointer", "display"]),
+        .init(
+            .tilingInteractions, "Focus follows mouse",
+            keywords: ["hover", "pointer", "sloppy focus"]),
+        .init(
+            .tilingInteractions, "Recent directional focus",
+            keywords: ["hjkl", "mru", "bordering", "return"]),
+        .init(
+            .tilingInteractions, "Keep app visible on Option-click",
+            keywords: ["alt click", "hide", "prevent hiding"]),
+        .init(
+            .tilingInteractions, "Dragged floats follow their display",
+            keywords: ["floating", "monitor", "drag", "workspace"]),
+        .init(
+            .tilingInteractions, "Portrait top & bottom edge drop rows",
+            keywords: ["vertical monitor", "dock", "drag", "row"]),
+        .init(
+            .tilingInteractions, "Focus empty workspaces on other displays",
+            keywords: ["empty", "monitor", "target"]),
+        .init(
+            .tilingInteractions, "Enable Scratchpad",
+            keywords: ["i3", "sway", "hide", "summon", "floating"]),
+        .init(
+            .tilingWorkspaces, "Add named workspace (A–Z)",
+            keywords: ["letter", "named", "workspace", "monitor"]),
+        .init(
+            .tilingWorkspaces, "Workspace order",
+            keywords: ["qwerty", "order", "hud", "swipe"]),
+        .init(
+            .tilingRules, "Add Window Rule…",
+            keywords: ["float", "pin", "tile", "route", "ignore", "bundle", "title"]),
+        .init(
+            .tilingShortcuts, "Shortcut base modifier",
+            keywords: ["option", "control", "command", "secure input"]),
+        .init(
+            .tilingShortcuts, "Tiling shortcut preset",
+            keywords: ["hotkeys", "bindings", "hjkl", "apply", "reset"]),
+        .init(
+            group: .tilingCommands, "Tiling commands",
+            keywords: ["workspace", "fullscreen", "float", "pin", "scratchpad", "retile", "balance"]),
+        .init(
+            .tilingDiagnostics, "Activity & recovery",
+            keywords: ["doctor", "journal", "parked", "restore", "diagnostics"])
     ]
 
     private static let clipboard: [SettingsSearchEntry] = [
@@ -556,7 +685,7 @@ enum SettingsSearchCatalog {
             pane: .calendar,
             keywords: ["meetings", "events", "zoom", "join", "schedule"]),
         .init(
-            .calendarCalendar, "Join meetings from Tinycast",
+            .calendarCalendar, "Join meetings from My Launcher",
             keywords: ["zoom", "meet", "teams", "permission"]),
         .init(
             .calendarCalendar, "Upcoming meetings in launcher",
@@ -655,6 +784,20 @@ enum SettingsSearchCatalog {
             keywords: ["dictation", "recording", "privacy", "grant"])
     ]
 
+    private static let iCloudSync: [SettingsSearchEntry] = [
+        .init(pane: .iCloudSync, keywords: ["icloud", "sync", "cloud", "cloudkit", "other macs"]),
+        .init(.iCloudSyncSwitch, "Sync with iCloud", keywords: ["turn on", "enable", "sync"]),
+        .init(
+            group: .iCloudSyncContent, "Synced Content",
+            keywords: [
+                "notes", "snippets", "quicklinks", "chats", "extensions", "presets", "clipboard", "images"
+            ]),
+        .init(group: .iCloudSyncGeneral, "Synced Settings", keywords: ["appearance", "login", "menu bar"]),
+        .init(group: .iCloudSyncNotSynced, "Not Synced", keywords: ["copied files", "passwords", "excluded"]),
+        .init(group: .iCloudSyncMacs, "Synced Macs", keywords: ["devices", "remove", "rename", "computers"]),
+        .init(.iCloudSyncData, "Delete iCloud Data", keywords: ["reset", "erase", "remove", "cloud data"])
+    ]
+
     private static let backup: [SettingsSearchEntry] = [
         .init(
             pane: .backup,
@@ -662,6 +805,9 @@ enum SettingsSearchCatalog {
         .init(
             .backupExport, "Export Backup",
             keywords: ["save", "tinycast file", "archive"]),
+        .init(
+            group: .backupNotIncluded, "Not Included",
+            keywords: ["excluded", "extensions", "chats", "passwords", "api keys"]),
         .init(
             .backupImport, "Backup File",
             keywords: ["restore", "choose", "tinycast file"]),

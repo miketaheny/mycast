@@ -14,7 +14,7 @@ options:
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "6.0"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -22,15 +22,25 @@ settings:
     CODE_SIGN_IDENTITY: "Tinycast Self-Signed"
     SWIFT_STRICT_CONCURRENCY: complete
     TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app
+    TINYCAST_URL_SCHEME: mycast
+    TINYCAST_CLOUDKIT_ENVIRONMENT: Production
+    TINYCAST_APS_ENVIRONMENT: production
   configs:
     AppleDevelopment:
       TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app.dev
+      TINYCAST_URL_SCHEME: mycast-dev
+      TINYCAST_CLOUDKIT_ENVIRONMENT: Development
+      TINYCAST_APS_ENVIRONMENT: development
       DICTATION_EXECUTABLE_NAME: Tinycast Dev Dictation
       DEVELOPMENT_TEAM: 8HN43DU2A9
       CODE_SIGN_IDENTITY: "Apple Development: Created via API (N6VMZ3CYM7)"
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG $(MYCAST_SIRI_PREVIEW)"
     Debug:
       TINYCAST_BUNDLE_IDENTIFIER: com.mycast.app.dev
+      # Its own scheme too, so a link never lands in whichever channel macOS happens to pick.
+      TINYCAST_URL_SCHEME: mycast-dev
+      TINYCAST_CLOUDKIT_ENVIRONMENT: Development
+      TINYCAST_APS_ENVIRONMENT: development
       DICTATION_EXECUTABLE_NAME: Tinycast Dev Dictation
     Release:
       DICTATION_EXECUTABLE_NAME: Tinycast Dictation
@@ -94,7 +104,7 @@ targets:
           subpath: Contents/Helpers
     settings:
       base:
-        PRODUCT_NAME: Mycast
+        PRODUCT_NAME: My Launcher
         PRODUCT_BUNDLE_IDENTIFIER: "$(TINYCAST_BUNDLE_IDENTIFIER)"
         INFOPLIST_FILE: Tinycast/Info.plist
         MYCAST_APP_ENTITLEMENTS: Tinycast/Tinycast.entitlements
@@ -108,13 +118,13 @@ targets:
           - "@executable_path/../Frameworks"
       configs:
         AppleDevelopment:
-          PRODUCT_NAME: Mycast
+          PRODUCT_NAME: My Launcher
           MYCAST_APP_ENTITLEMENTS: Tinycast/Tinycast-PCC.entitlements
           MYCAST_DEVELOPMENT_PROFILE: Mycast Dev PCC Development
           PROVISIONING_PROFILE_SPECIFIER: "$(MYCAST_DEVELOPMENT_PROFILE)"
         # Debug is its own channel, so a local build never corrupts the installed app's state.
         Debug:
-          PRODUCT_NAME: Mycast
+          PRODUCT_NAME: My Launcher
 
   ClipboardTextHelper:
     type: tool
@@ -164,6 +174,7 @@ targets:
       - Tinycast/Features/Dictation/Model/DictationAudioChunks.swift
       - Tinycast/Features/Dictation/Model/DictationLanguage.swift
       - Tinycast/Features/Dictation/Service/DictationWire.swift
+      - Tinycast/Platform/PipeFraming.swift
     settings:
       base:
         EXECUTABLE_NAME: "$(DICTATION_EXECUTABLE_NAME)"
@@ -173,36 +184,3 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "$(TINYCAST_BUNDLE_IDENTIFIER).dictation"
         SKIP_INSTALL: YES
         SWIFT_OPTIMIZATION_LEVEL: -O
-
-  MycastSiriUITests:
-    type: bundle.ui-testing
-    platform: macOS
-    deploymentTarget: "27.3"
-    sources:
-      - Tests/SiriEvaluations.swift
-    dependencies:
-      - target: Tinycast
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mycast.app.dev.sirievaluations
-        PRODUCT_MODULE_NAME: MycastSiriUITests
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Tinycast
-        SKIP_INSTALL: YES
-        MYCAST_RUN_SIRI_EVALUATIONS: "0"
-        MYCAST_SIRI_FIXTURES: ""
-
-schemes:
-  MycastSiriEvaluations:
-    build:
-      targets:
-        Tinycast: [test]
-        MycastSiriUITests: [test]
-    test:
-      config: AppleDevelopment
-      macroExpansion: MycastSiriUITests
-      environmentVariables:
-        MYCAST_RUN_SIRI_EVALUATIONS: "$(MYCAST_RUN_SIRI_EVALUATIONS)"
-        MYCAST_SIRI_FIXTURES: "$(MYCAST_SIRI_FIXTURES)"
-      targets:
-        - MycastSiriUITests

@@ -45,6 +45,7 @@ struct AppearanceTests {
         let c = Theme.Colors.self
 
         print("# dark branches are the shipped literals")
+        dark("panelScrim", c.panelScrim, is: Color.black.opacity(0.4))
         dark("dialogDimming", c.dialogDimming, is: Color.black.opacity(0.34))
         dark("tooltipShadow", c.tooltipShadow, is: Color.black.opacity(0.18))
         dark("selection", c.selection, is: Color.white.opacity(0.10))
@@ -70,7 +71,7 @@ struct AppearanceTests {
 
         print("# every surface token resolves per appearance")
         for (label, token) in [
-            ("selection", c.selection), ("rowHover", c.rowHover),
+            ("panelScrim", c.panelScrim), ("selection", c.selection), ("rowHover", c.rowHover),
             ("menuHover", c.menuHover), ("separator", c.separator),
             ("controlSurface", c.controlSurface), ("border", c.border),
             ("textPrimary", c.textPrimary), ("textSecondary", c.textSecondary),
@@ -81,11 +82,46 @@ struct AppearanceTests {
             adapts(label, token)
         }
 
+        print("# the scrim inverts rather than ramping: it lightens the light surface")
+        check("light scrim is white", components(c.panelScrim, .aqua)[0] == 255)
+        check("dark scrim is black", components(c.panelScrim, .darkAqua)[0] == 0)
+
         print("# .system hands the choice back to AppKit")
         check("system is nil", AppAppearance.system.nsAppearance == nil)
         check("light is aqua", AppAppearance.light.nsAppearance?.isDark == false)
         check("dark is darkAqua", AppAppearance.dark.nsAppearance?.isDark == true)
         check("an unknown stored value is rejected", AppAppearance(rawValue: "sepia") == nil)
+
+        print("# the system icon style reads as macOS stores it")
+        check("unset is Default", SystemIconTheme(stored: nil) == .standard)
+        check("unknown is Default", SystemIconTheme(stored: "Sepia") == .standard)
+        check("a material without a shade is Default", SystemIconTheme(stored: "Clear") == .standard)
+        let clearDark = SystemIconTheme(stored: "ClearDark")
+        check("ClearDark", clearDark.material == .clear && clearDark.shade == .dark)
+        let tinted = SystemIconTheme(stored: "TintedAutomatic")
+        check("TintedAutomatic", tinted.material == .tinted && tinted.shade == .automatic)
+        check("Dark is RegularDark", SystemIconTheme(stored: "RegularDark").shade == .dark)
+        check("automatic follows the surface", tinted.isDark(onDarkSurface: true))
+        check("automatic follows a light surface", !tinted.isDark(onDarkSurface: false))
+        check("a fixed shade ignores the surface", clearDark.isDark(onDarkSurface: false))
+        check("an unset tint uses the accent", tinted.tint == .accent)
+        check(
+            "Clear ignores the saved tint",
+            SystemIconTheme(stored: "ClearDark", storedTint: "Blue") == clearDark)
+        check(
+            "a named tint ignores old custom components",
+            SystemIconTheme(stored: "TintedDark", storedTint: "Graphite", customTint: "0 0.4 1 0.9").tint
+                == .preset(.graphite))
+        check(
+            "a custom tint preserves its RGBA components",
+            SystemIconTheme(stored: "TintedDark", storedTint: "Other", customTint: "0 0.4 1 0.9").tint
+                == .custom(red: 0, green: 0.4, blue: 1, opacity: 0.9))
+        for invalid in ["0 0 1", "0 0 1 1 extra", "nan 0 1 1", "0 0 1 1.5"] {
+            check(
+                "an invalid custom tint uses the accent: \(invalid)",
+                SystemIconTheme(stored: "TintedDark", storedTint: "Other", customTint: invalid).tint
+                    == .accent)
+        }
 
         print("\n\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)

@@ -6,13 +6,7 @@ importing a Raycast export. The feature lives in `Features/Backup/`.
 A backup carries five independently selectable categories, ticked on export and again on import:
 **Settings & Shortcuts**, **Clipboard History**, **Snippets**, **Notes** and **Launcher Learning**.
 
-**Notes** carries Markdown files only. [Recorded notes](notes.md#recording-storage-and-recovery)
-keep audio, transcripts and generated output in the separate `NoteRecordings` directory; back up that
-complete directory separately while recording and processing are stopped.
-
-[Saved Clips](clips.md) is a separate authored library and is not included in `.tinycast` exports.
-Its metadata and attachments must be backed up together as the complete Clips directory, as described
-in the feature documentation. Clearing or importing Clipboard History does not change saved clips.
+**Notes** carries Markdown files only.
 
 ## Invariants
 
@@ -117,6 +111,10 @@ anything a day old on the next run, since a run killed mid-flight leaves its tre
 - `externallySourced` — fields no `AppSettings` key stands behind, each saying what it reads instead.
   `launchAtLogin` comes from `LaunchAtLogin`, which owns the login item.
 - `deliberatelyExcluded` — keys kept out on purpose, each with its reason as a string.
+
+Automatic placement's `windowPlacementEnabled` and its learned display/window memory also stay
+local. Restoring a settings backup cannot turn on automatic window movement; authored Window
+Layouts continue to use their existing backup category.
 
 `settings-backup-test` asserts that every `AppSettingsKey` appears in exactly one table, that no field
 claims a key twice, that every exclusion names a real key and carries a non-empty reason, and that each

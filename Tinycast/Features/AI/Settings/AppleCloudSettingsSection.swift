@@ -34,7 +34,7 @@ struct AppleCloudSettingsSection: View {
             SettingsSectionHeader(.aiPrivateCloud)
         } footer: {
             Text(
-                "Verification sends a fixed test sentence, never your notes. Verify again after restarting Mycast."
+                "Verification sends a fixed test sentence, never your notes. Verify again after restarting My Launcher."
             )
         }
     }

@@ -182,12 +182,6 @@ final class LauncherCoordinator {
             paletteCoordinator.togglePalette(mode: .calculatorHistory)
         case .clipboardHistory:
             paletteCoordinator.togglePalette(mode: .clipboard)
-        case .saveClip:
-            core.clipCoordinator.createClip()
-        case .saveClipboardAsClip:
-            core.clipCoordinator.createClip(fromClipboard: true)
-        case .searchClips:
-            core.clipCoordinator.openLibrary()
         case .pasteSequentially:
             core.clipboardCoordinator.pasteNextInSequence()
         case .searchEmoji:
@@ -231,7 +225,7 @@ final class LauncherCoordinator {
         case .searchSnippets:
             snippetCoordinator.showSnippets()
         case .createSnippet:
-            snippetCoordinator.editSnippet(nil)
+            snippetCoordinator.createSnippetFromSelection()
         case .createWindowLayout:
             dismissPalette()
             windowLayoutCoordinator.editWindowLayout(nil)
@@ -242,6 +236,99 @@ final class LauncherCoordinator {
             core.roomCoordinator.showRooms()
         case .createRoom:
             core.roomCoordinator.createRoom()
+        case .switchToPreviousRoom:
+            core.roomCoordinator.enterPreviousRoom()
+        case .tidyCurrentRoom:
+            core.roomCoordinator.tidyCurrentRoom()
+        case .switchWorkspace:
+            core.tilingCoordinator.showWorkspacesPalette()
+        case .tilingTogglePause:
+            dismissPalette()
+            core.tilingCoordinator.togglePause()
+        case .tilingPreviousWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.backAndForth()
+        case .tilingNextWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.stepWorkspace(direction: 1)
+        case .tilingPrevWorkspaceStep:
+            dismissPalette()
+            core.tilingCoordinator.stepWorkspace(direction: -1)
+        case .tilingMoveWindowNextWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.moveFocusedWindowStep(direction: 1, follow: false)
+        case .tilingMoveWindowPrevWorkspace:
+            dismissPalette()
+            core.tilingCoordinator.moveFocusedWindowStep(direction: -1, follow: false)
+        case .tilingMoveWorkspaceNextDisplay:
+            dismissPalette()
+            core.tilingCoordinator.moveWorkspaceToNextDisplay()
+        case .tilingFocusNextWindow:
+            dismissPalette()
+            core.tilingCoordinator.focusCycle(backwards: false)
+        case .tilingFocusPreviousWindow:
+            dismissPalette()
+            core.tilingCoordinator.focusCycle(backwards: true)
+        case .tilingFocusLeft:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.left)
+        case .tilingFocusDown:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.down)
+        case .tilingFocusUp:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.up)
+        case .tilingFocusRight:
+            dismissPalette()
+            core.tilingCoordinator.focusDirection(.right)
+        case .tilingMoveTileLeft:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.left)
+        case .tilingMoveTileDown:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.down)
+        case .tilingMoveTileUp:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.up)
+        case .tilingMoveTileRight:
+            dismissPalette()
+            core.tilingCoordinator.moveTileDirection(.right)
+        case .tilingToggleSplitAxis:
+            dismissPalette()
+            core.tilingCoordinator.toggleSplitAxis()
+        case .tilingShrinkTile:
+            dismissPalette()
+            core.tilingCoordinator.resizeTile(delta: -TilingLayoutTree.keyboardResizeStep)
+        case .tilingGrowTile:
+            dismissPalette()
+            core.tilingCoordinator.resizeTile(delta: TilingLayoutTree.keyboardResizeStep)
+        case .tilingBalanceSplit:
+            dismissPalette()
+            core.tilingCoordinator.balanceSplit()
+        case .tilingToggleFullscreenLayout:
+            dismissPalette()
+            core.tilingCoordinator.toggleFullscreenLayout()
+        case .tilingToggleFloat:
+            dismissPalette()
+            core.tilingCoordinator.toggleFloat()
+        case .tilingTogglePin:
+            dismissPalette()
+            core.tilingCoordinator.togglePin()
+        case .tilingMarkScratchpad:
+            dismissPalette()
+            core.tilingCoordinator.markOrUnmarkScratchpad()
+        case .tilingToggleScratchpad:
+            dismissPalette()
+            core.tilingCoordinator.toggleScratchpad()
+        case .tilingOpenSwitcher:
+            dismissPalette()
+            core.tilingCoordinator.openWorkspaceSwitcher()
+        case .tilingRetile:
+            dismissPalette()
+            core.tilingCoordinator.retileNow()
+        case .tilingRestoreParked:
+            dismissPalette()
+            core.tilingCoordinator.restoreAllParkedWindows(showConfirmation: true)
         case .createQuicklink:
             quicklinkCoordinator.editQuicklink(nil)
         case .createCustomCommand:
@@ -295,6 +382,46 @@ final class LauncherCoordinator {
     func showInFinder(_ app: AppEntry) {
         paletteCoordinator.hidePalette(restoreFocus: false)
         AppLauncher.showInFinder(app.url)
+    }
+
+    func argumentValues(for entry: AppEntry) -> [String: String] {
+        let palette = core.palette
+        switch entry.kind {
+        case .quicklink:
+            guard let quicklink = Quicklink.id(fromEntryID: entry.id).flatMap(core.quicklinks.quicklink)
+            else { return [:] }
+            return QuicklinkArgumentsAccessory.values(for: quicklink, vm: palette)
+        case .customCommand:
+            guard let command = core.customCommands.command(entryID: entry.id) else { return [:] }
+            return CustomCommandArgumentsAccessory.values(for: command, vm: palette)
+        default:
+            var values: [String: String] = [:]
+            for argument in extensionCoordinator.commandArguments(for: entry) ?? [] {
+                let typed = palette.commandArguments[PaletteState.argumentKey(entry.id, argument.name)]
+                if let typed, !typed.isEmpty { values[argument.name] = typed }
+            }
+            return values
+        }
+    }
+
+    func deepLink(for app: AppEntry) -> URL? {
+        let values = argumentValues(for: app)
+        guard app.kind != .extensionCommand else {
+            return extensionCoordinator.deepLink(forEntryID: app.id, arguments: values)
+        }
+        return core.deepLinkCoordinator.url(forEntryID: app.id, values: values)
+    }
+
+    func deepLink(for action: HotKeyAction) -> URL? {
+        if case .extensionCommand(let entryID) = action {
+            return extensionCoordinator.deepLink(forEntryID: entryID, arguments: [:])
+        }
+        return action.entryID.flatMap { core.deepLinkCoordinator.url(forEntryID: $0) }
+    }
+
+    func copyDeepLink(_ url: URL) {
+        paletteCoordinator.hidePalette(restoreFocus: false)
+        core.deepLinkCoordinator.copy(url)
     }
 
     /// Focus is never handed back: the relaunch takes it, or the app that refused has it.

@@ -3,8 +3,6 @@ import AppKit
 enum PaletteMode: String, CaseIterable, Identifiable {
     case launcher
     case clipboard
-    case clips
-    case clipEditor
     case ai
     case aiHistory
     case calculatorHistory
@@ -15,6 +13,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
     case rooms
     /// Choosing a room's windows and apps; the room was named on the Rooms screen.
     case roomWindows
+    case workspaces
     case schedule
     case eventEditor
     case customCommandEditor
@@ -33,14 +32,13 @@ enum PaletteMode: String, CaseIterable, Identifiable {
 
     var isNativeEditor: Bool {
         self == .snippetEditor || self == .quicklinkEditor || self == .eventEditor
-            || self == .customCommandEditor || self == .clipEditor
+            || self == .customCommandEditor
     }
 
     var systemImage: String {
         switch self {
         case .launcher: return "magnifyingglass"
         case .clipboard: return "doc.on.doc"
-        case .clips, .clipEditor: return "bookmark"
         case .ai: return "sparkles"
         case .aiHistory: return "clock.arrow.circlepath"
         case .calculatorHistory: return "plus.forwardslash.minus"
@@ -50,6 +48,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .switchWindows: return "macwindow.on.rectangle"
         case .rooms: return "door.left.hand.open"
         case .roomWindows: return "macwindow.badge.plus"
+        case .workspaces: return "rectangle.split.2x2"
         case .schedule: return "calendar"
         case .eventEditor: return "calendar.badge.plus"
         case .customCommandEditor, .customCommands: return CustomCommand.sfSymbol
@@ -65,8 +64,6 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         switch self {
         case .launcher: return String(localized: "Search for apps and commands…")
         case .clipboard: return String(localized: "Type to filter entries…")
-        case .clips: return String(localized: "Search clips…")
-        case .clipEditor: return String(localized: "Clip editor")
         case .ai: return String(localized: "Ask anything…")
         case .aiHistory: return String(localized: "Search chats…")
         case .calculatorHistory:
@@ -77,6 +74,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .switchWindows: return String(localized: "Search open windows…")
         case .rooms: return String(localized: "Search rooms, or name a new one…")
         case .roomWindows: return String(localized: "Search windows, or type an app to add…")
+        case .workspaces: return String(localized: "Search workspaces or apps…")
         case .schedule: return String(localized: "Search your schedule…")
         case .eventEditor: return String(localized: "Event editor")
         case .customCommandEditor: return String(localized: "Command editor")

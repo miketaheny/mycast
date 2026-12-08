@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutView: View {
-    @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
 
     private static var version: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -69,7 +69,7 @@ struct AboutView: View {
                         Capsule().strokeBorder(Theme.Colors.cardStroke, lineWidth: 1)
                     )
                 Button {
-                    core.updateCoordinator.checkForUpdates()
+                    mainApp.send(.checkForUpdates)
                 } label: {
                     SettingsRowTitle(.aboutAbout, "Check for Updates")
                 }
@@ -114,7 +114,7 @@ struct AboutView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Theme.Spacing.lg)
-                Button("Support…") { core.supportCoordinator.showSupport() }
+                Button("Support…") { mainApp.send(.showSupport) }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.Colors.brand)
             }
@@ -153,7 +153,7 @@ private struct AboutLink: Identifiable {
             url: URL(string: "https://github.com/abue-ammar/tinycast")!),
         AboutLink(
             id: "discord", glyph: .brand("BrandDiscord"), title: "Discord",
-            detail: String(localized: "Join the Tinycast community"),
+            detail: String(localized: "Join the My Launcher community"),
             url: URL(string: "https://discord.gg/v2Eeb4QQy3")!),
         AboutLink(
             id: "x", glyph: .brand("BrandX"), title: "X", detail: "@abue_ammar",

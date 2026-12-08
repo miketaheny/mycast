@@ -14,6 +14,24 @@ launcher has no window commands, and shortcuts you recorded don't move anything.
 The same pane also has [window layouts](/docs/features/window-layouts), which are saved arrangements
 of several windows across your displays.
 
+## Remembering window positions
+
+Enable **Remember window positions** in the same Settings pane to remember each app's display,
+position and size for your current display setup. Arrange your windows normally; their positions
+are learned after you finish moving or resizing them. Reopening windows or reconnecting a known
+display setup restores its saved positions without bringing those windows to the front.
+
+Laptop-only and desk arrangements are remembered separately, including changes to display
+arrangement, scaling, rotation and mirroring. Learning pauses while displays change or the Mac
+sleeps, protecting the desk arrangement from temporary moves to the laptop screen.
+
+This option is off by default and needs Accessibility. Apps must support accessible, movable
+standard windows; minimized and fullscreen windows are excluded. Indistinguishable windows from
+one app are not guessed. Learned positions stay local and are separate from named window layouts.
+
+To save a fixed arrangement with a name, choose **Save Current Layout…**, give it a name, and
+restore it by searching for that name or assigning a shortcut in [Window Layouts](/docs/features/window-layouts).
+
 ## The commands
 
 **Halves** · Left Half · Right Half · Top Half · Bottom Half
@@ -41,6 +59,11 @@ Center · Center Half · Center Two Thirds · Make Larger · Make Smaller · Res
 | Show in launcher         | On · Off                                 | On       |
 | Cycling                  | None · Cycle ½, ⅓ and ⅔ · Cycle displays | **None** |
 | Gap between windows      | 0 to 64 points, in steps of 2            | **0**    |
+| Wrap around displays     | On · Off                                 | On       |
+| Keep aspect ratio        | On · Off                                 | On       |
+
+Turn off **Wrap around displays** to stop at the first or last monitor. Turn off **Keep aspect
+ratio** to preserve a window's size and offset when moving it between displays, capped to fit.
 
 Each command's shortcut, alias and launcher checkbox are in the same pane. To turn off a single
 command, clear its shortcut and its checkbox. There's no separate switch for each command.
@@ -96,6 +119,11 @@ It never sends <kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd>, because apps can use th
 something else, and triggering the wrong command would be worse than doing nothing.
 
 It resets the cycle but keeps the Restore point.
+
+Next/Previous Display also works on fullscreen windows: the command leaves fullscreen, moves the
+window, then returns it to fullscreen on the destination display. Other geometry commands leave it
+windowed. Restore can return it to its earlier fullscreen state. Automatic placement pauses during
+these transitions so temporary windowed frames are not remembered.
 
 ## Spaces
 
